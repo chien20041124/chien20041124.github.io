@@ -1,0 +1,58 @@
+:root{
+  --bg:#f1f4f2; --ink:#1f2b29; --soft:#5d6d69; --line:#d6ddd9; --accent:#33657f; --accent-ink:#fff; --panel:#e8edea;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#131a1a; --ink:#e4ebe8; --soft:#93a39e; --line:#2a3634; --accent:#7fb2cc; --accent-ink:#0e1515; --panel:#1b2423; color-scheme: dark; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:600;line-height:1.4;margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+header.top{padding:56px 0 28px}
+header.top h1{font-size:clamp(30px,6vw,44px);letter-spacing:.06em}
+header.top p{margin:10px 0 0;color:var(--soft)}
+nav{display:flex;gap:26px;border-bottom:1px solid var(--line);margin-bottom:36px;overflow-x:auto}
+nav a{padding:12px 0;text-decoration:none;color:var(--soft);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;font-family:"Noto Serif TC",serif;font-size:17px}
+nav a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+nav a.admin{margin-left:auto;font-size:14px;opacity:.6}
+.empty{color:var(--soft);padding:40px 0}
+/* 貼文 */
+.post{padding:0 0 44px;margin-bottom:44px;border-bottom:1px solid var(--line)}
+.post time{display:block;color:var(--soft);font-size:14px;margin-bottom:6px}
+.post h2{font-size:24px;margin-bottom:14px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.media{display:grid;gap:10px;margin-top:18px}
+.media.multi{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.media img,.media video{width:100%;display:block;border-radius:4px;background:var(--panel);cursor:zoom-in}
+.media video{cursor:auto;max-height:80vh}
+.yt{position:relative;aspect-ratio:16/9;grid-column:1/-1}
+.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:4px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:50;padding:16px;cursor:zoom-out}
+#lightbox.on{display:flex}
+#lightbox img{max-width:100%;max-height:100%}
+/* 日記 */
+.lock{max-width:360px;padding:20px 0}
+.lock p{color:var(--soft);margin:0 0 16px}
+.row{display:flex;gap:10px}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px;width:100%}
+textarea{min-height:160px;resize:vertical;line-height:1.7}
+button,.btn{font:inherit;background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:10px 20px;cursor:pointer;white-space:nowrap}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.danger{background:transparent;color:#c0392b;border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:wait}
+.err{color:#c0392b;min-height:1.6em;margin-top:8px;font-size:14px}
+.entry{padding:0 0 32px;margin-bottom:32px;border-bottom:1px solid var(--line)}
+.entry time{color:var(--soft);font-size:14px}
+.entry h3{font-size:20px;margin:2px 0 10px}
+/* 音樂 */
+.songs{display:grid;gap:28px}
+.song .note{margin:0 0 10px;color:var(--soft)}
+.song h3{font-size:18px;margin-bottom:4px}
+.song iframe{width:100%;border:0;border-radius:12px;display:block}
+.tip{font-size:13px;color:var(--soft);margin-top:28px}
+footer{padding:48px 0 64px;color:var(--soft);font-size:13px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}

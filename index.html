@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的小站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1 id="siteTitle"></h1><p id="siteSub"></p></header>
+  <nav id="nav">
+    <a href="#/posts" data-r="posts">我的貼文</a>
+    <a href="#/diary" data-r="diary">我的日記</a>
+    <a href="#/music" data-r="music">音樂分享</a>
+    <a href="admin/" class="admin">管理</a>
+  </nav>
+  <main id="view" aria-live="polite"></main>
+  <footer id="foot"></footer>
+</div>
+<div id="lightbox"><img alt=""></div>
+<script src="crypto.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
