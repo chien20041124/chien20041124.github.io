@@ -1,1 +1,10 @@
-{"v":1,"iter":600000,"salt":"","check":null,"entries":[]}
+{
+ "v": 1,
+ "iter": 600000,
+ "salt": "2rXvu4Ce5REYz/FKjVAY1A==",
+ "check": {
+  "iv": "TjzAF5wqpz38v6PD",
+  "ct": "hruyUgOVD1U2r8ZYdmz2cuzcm38="
+ },
+ "entries": []
+}
