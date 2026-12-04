@@ -8,8 +8,20 @@ const load = async name => {
 };
 const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('zh-TW', {year:'numeric',month:'long',day:'numeric'}); };
 let diaryKey = null, shown = [];
+const PUP = { green: 'assets/puppy-green.jpg', blue: 'assets/puppy-blue.jpg' };
+const theme = () => document.documentElement.dataset.theme === 'blue' ? 'blue' : 'green';
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('theme', t); } catch {}
+  const other = t === 'green' ? 'blue' : 'green';
+  $('#heroPup').src = PUP[t]; $('#footPup').src = PUP[t]; $('#toggleImg').src = PUP[other];
+  document.querySelector('link[rel=icon]').href = `assets/puppy-${t}-icon.png`;
+}
+$('#toggle').onclick = () => { applyTheme(theme() === 'green' ? 'blue' : 'green'); route(); };
+const emptyMsg = t => `<div class="empty"><img src="${PUP[theme()]}" alt="">${t}</div>`;
 
 async function init() {
+  applyTheme(theme());
   try {
     const s = await load('site');
     $('#siteTitle').textContent = s.title; $('#siteSub').textContent = s.subtitle || '';
@@ -48,10 +60,10 @@ function cardHTML(p, i) {
     </article>`;
 }
 async function showPosts() {
-  view.innerHTML = '<p class="empty">載入中…</p>';
+  view.innerHTML = emptyMsg('載入中…');
   try {
     const { items } = await load('posts');
-    if (!items.length) { view.innerHTML = '<p class="empty">還沒有貼文，到後台發佈第一則吧。</p>'; return; }
+    if (!items.length) { view.innerHTML = emptyMsg('還沒有貼文，到後台發佈第一則吧。'); return; }
     items.sort((a, b) => new Date(b.date) - new Date(a.date));
     shown = items;
     view.innerHTML = `<div class="wall">${items.map(cardHTML).join('')}</div>`;
@@ -79,16 +91,15 @@ view.addEventListener('click', e => { const c = e.target.closest('[data-i]'); if
 view.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const c = e.target.closest('[data-i]'); if (c) { e.preventDefault(); openPost(+c.dataset.i); } } });
 
 /* ---------- 日記 ---------- */
-const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg>';
 async function showDiary() {
-  view.innerHTML = '<p class="empty">載入中…</p>';
+  view.innerHTML = emptyMsg('載入中…');
   let data;
   try { data = await load('diary'); } catch { view.innerHTML = '<p class="empty">日記載入失敗。</p>'; return; }
-  if (!data.salt || !data.entries.length) { view.innerHTML = '<p class="empty">這本日記還是空白的。</p>'; return; }
+  if (!data.salt || !data.entries.length) { view.innerHTML = emptyMsg('這本日記還是空白的。'); return; }
   if (diaryKey) return renderDiary(data);
   view.innerHTML = `
-    <form class="cover" id="lockForm">
-      ${LOCK}
+    <form class="cover gingham" id="lockForm">
+      <img class="pup" src="assets/puppy-blue.jpg" alt="">
       <h2>我的日記</h2>
       <p>輸入通關密語，才能翻開這一本。</p>
       <input type="password" id="pass" placeholder="通關密語" autocomplete="off" aria-label="通關密語">
@@ -113,7 +124,7 @@ async function renderDiary(data) {
   const list = [];
   for (const en of data.entries) { try { list.push({ id: en.id, ...(await decryptJSON(diaryKey, en)) }); } catch {} }
   list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
-  if (!list.length) { view.innerHTML = '<p class="empty">這本日記還是空白的。</p>'; return; }
+  if (!list.length) { view.innerHTML = emptyMsg('這本日記還是空白的。'); return; }
   view.innerHTML = `<div class="notebook">${list.map(d => {
     const [y, m, day] = (d.date || '').split('-');
     return `<article class="entry">
@@ -124,15 +135,14 @@ async function renderDiary(data) {
 }
 
 /* ---------- 音樂 ---------- */
-const VINYL = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#25264a"/><circle cx="20" cy="20" r="14" fill="none" stroke="#4a4c80" stroke-width=".8"/><circle cx="20" cy="20" r="10" fill="none" stroke="#4a4c80" stroke-width=".8"/><circle cx="20" cy="20" r="6.5" fill="#e0607e"/><circle cx="20" cy="20" r="1.6" fill="#25264a"/></svg>';
 async function showMusic() {
-  view.innerHTML = '<p class="empty">載入中…</p>';
+  view.innerHTML = emptyMsg('載入中…');
   try {
     const { items } = await load('music');
-    if (!items.length) { view.innerHTML = '<p class="empty">還沒有分享的音樂。</p>'; return; }
-    view.innerHTML = '<div class="songs">' + items.map(s => `
+    if (!items.length) { view.innerHTML = emptyMsg('還沒有分享的音樂。'); return; }
+    view.innerHTML = '<div class="songs">' + items.map((s, i) => `
       <section class="song">
-        ${s.title || s.note ? `<header>${VINYL}<div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}${s.note ? `<p class="note-t">${esc(s.note)}</p>` : ''}</div></header>` : ''}
+        ${s.title || s.note ? `<header><img src="${i % 2 ? PUP.blue : PUP.green}" alt=""><div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}${s.note ? `<p class="note-t">${esc(s.note)}</p>` : ''}</div></header>` : ''}
         <iframe src="https://open.spotify.com/embed/${esc(s.kind)}/${esc(s.sid)}" height="${s.kind === 'track' || s.kind === 'episode' ? 152 : 352}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="${esc(s.title || 'Spotify')}"></iframe>
       </section>`).join('') + '</div><p class="tip">登入 Spotify 的瀏覽器可以在這裡聽完整歌曲；未登入時只能試聽 30 秒。</p>';
   } catch { view.innerHTML = '<p class="empty">音樂載入失敗。</p>'; }

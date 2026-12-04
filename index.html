@@ -4,14 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>我的小站</title>
+<link rel="icon" href="assets/puppy-green-icon.png">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'green'}catch(e){document.documentElement.dataset.theme='green'}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
-  <header class="hero"><h1 id="siteTitle">我的小站</h1><p id="siteSub"></p></header>
+  <header class="hero">
+    <i class="sp s1">✦</i><i class="sp s2">✦</i><i class="sp s3">✦</i>
+    <img class="pup" id="heroPup" src="assets/puppy-green.jpg" alt="">
+    <div><h1 id="siteTitle">我的小站</h1><p id="siteSub"></p></div>
+    <button class="toggle" id="toggle" title="換個小狗天空" aria-label="切換主題"><img id="toggleImg" src="assets/puppy-blue.jpg" alt=""></button>
+  </header>
   <nav class="site-nav" id="nav">
     <a href="#/posts" data-r="posts">我的貼文</a>
     <a href="#/diary" data-r="diary">我的日記</a>
@@ -19,7 +26,7 @@
     <a href="admin/" class="admin">管理</a>
   </nav>
   <main id="view" aria-live="polite"></main>
-  <footer id="foot"></footer>
+  <footer><img id="footPup" src="assets/puppy-green.jpg" alt=""><span id="foot"></span></footer>
 </div>
 <dialog id="dlg"><button class="x" id="dlgX" aria-label="關閉">×</button><div class="dlg" id="dlgBody"></div></dialog>
 <script src="crypto.js"></script>
