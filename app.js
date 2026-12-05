@@ -8,20 +8,64 @@ const load = async name => {
 };
 const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('zh-TW', {year:'numeric',month:'long',day:'numeric'}); };
 let diaryKey = null, shown = [];
-const PUP = { green: 'assets/puppy-green.jpg', blue: 'assets/puppy-blue.jpg' };
-const theme = () => document.documentElement.dataset.theme === 'blue' ? 'blue' : 'green';
-function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('theme', t); } catch {}
-  const other = t === 'green' ? 'blue' : 'green';
-  $('#heroPup').src = PUP[t]; $('#footPup').src = PUP[t]; $('#toggleImg').src = PUP[other];
-  document.querySelector('link[rel=icon]').href = `assets/puppy-${t}-icon.png`;
-}
-$('#toggle').onclick = () => { applyTheme(theme() === 'green' ? 'blue' : 'green'); route(); };
-const emptyMsg = t => `<div class="empty"><img src="${PUP[theme()]}" alt="">${t}</div>`;
+const AV = ['assets/av-white.jpg', 'assets/av-tan.jpg'];
+const emptyMsg = t => `<div class="empty"><img src="${AV[Math.floor(Math.random() * 2)]}" alt="">${t}</div>`;
 
+/* ---------- 下雪動畫 ---------- */
+const cv = $('#snow'), ctx = cv.getContext('2d');
+let flakes = [], raf = 0, snowOn = false;
+function sizeSnow() {
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = innerWidth * d; cv.height = innerHeight * d;
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+function newFlake(rand) {
+  return { x: Math.random() * innerWidth, y: rand ? Math.random() * innerHeight : -16,
+    r: 2 + Math.random() * 4, vy: .6 + Math.random() * 1.3, sw: Math.random() * 6.28, sa: .3 + Math.random() * .7, star: Math.random() < .22 };
+}
+function makeFlakes() { flakes = Array.from({ length: innerWidth < 640 ? 45 : 90 }, () => newFlake(true)); }
+function star(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.moveTo(x + Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.7); ctx.lineTo(x - Math.cos(a) * r * 1.7, y - Math.sin(a) * r * 1.7); }
+  ctx.stroke();
+}
+function tick() {
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  ctx.lineCap = 'round';
+  for (const f of flakes) {
+    f.y += f.vy; f.sw += .02; f.x += Math.sin(f.sw) * f.sa;
+    if (f.y > innerHeight + 10) Object.assign(f, newFlake(false));
+    if (f.x > innerWidth + 10) f.x = -10; else if (f.x < -10) f.x = innerWidth + 10;
+    if (f.star) {
+      ctx.lineWidth = 3.6; ctx.strokeStyle = 'rgba(80,125,190,.85)'; star(f.x, f.y, f.r);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; star(f.x, f.y, f.r);
+    } else {
+      ctx.lineWidth = 1.5; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(80,125,190,.8)';
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill(); ctx.stroke();
+    }
+  }
+  raf = requestAnimationFrame(tick);
+}
+function setSnow(on, save) {
+  snowOn = on;
+  $('#snowBtn').setAttribute('aria-pressed', on);
+  if (save) { try { localStorage.setItem('snow', on ? '1' : '0'); } catch {} }
+  cancelAnimationFrame(raf);
+  if (on) { sizeSnow(); if (!flakes.length) makeFlakes(); raf = requestAnimationFrame(tick); }
+  else ctx.clearRect(0, 0, cv.width, cv.height);
+}
+$('#snowBtn').onclick = () => setSnow(!snowOn, true);
+window.addEventListener('resize', () => { if (snowOn) { sizeSnow(); makeFlakes(); } });
+document.addEventListener('visibilitychange', () => { if (snowOn) { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(tick); } });
+(function () {
+  let pref = null; try { pref = localStorage.getItem('snow'); } catch {}
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setSnow(pref === null ? !reduce : pref === '1', false);
+})();
+
+/* ---------- 路由 ---------- */
 async function init() {
-  applyTheme(theme());
   try {
     const s = await load('site');
     $('#siteTitle').textContent = s.title; $('#siteSub').textContent = s.subtitle || '';
@@ -99,14 +143,15 @@ async function showDiary() {
   if (diaryKey) return renderDiary(data);
   view.innerHTML = `
     <form class="cover gingham" id="lockForm">
-      <img class="pup" src="assets/puppy-blue.jpg" alt="">
-      <h2>我的日記</h2>
-      <p>輸入通關密語，才能翻開這一本。</p>
-      <input type="password" id="pass" placeholder="通關密語" autocomplete="off" aria-label="通關密語">
-      <button id="go">翻開</button>
-      <div class="err" id="lockErr"></div>
+      <figure><img src="assets/xmas-night.jpg" alt="雪夜裡坐在長椅上的兩隻小狗"></figure>
+      <div class="panel">
+        <h2>我的日記</h2>
+        <p>輸入通關密語，才能翻開這一本。</p>
+        <input type="password" id="pass" placeholder="通關密語" autocomplete="off" aria-label="通關密語">
+        <button id="go">翻開</button>
+        <div class="err" id="lockErr"></div>
+      </div>
     </form>`;
-  $('#pass').focus({ preventScroll: true });
   $('#lockForm').onsubmit = async e => {
     e.preventDefault();
     const btn = $('#go'); btn.disabled = true; btn.textContent = '驗證中…'; $('#lockErr').textContent = '';
@@ -137,12 +182,13 @@ async function renderDiary(data) {
 /* ---------- 音樂 ---------- */
 async function showMusic() {
   view.innerHTML = emptyMsg('載入中…');
+  const strip = '<figure class="strip"><img src="assets/xmas-tree.jpg" alt="聖誕樹下拆禮物的兩隻小狗"></figure>';
   try {
     const { items } = await load('music');
-    if (!items.length) { view.innerHTML = emptyMsg('還沒有分享的音樂。'); return; }
-    view.innerHTML = '<div class="songs">' + items.map((s, i) => `
+    if (!items.length) { view.innerHTML = strip + emptyMsg('還沒有分享的音樂。'); return; }
+    view.innerHTML = strip + '<div class="songs">' + items.map((s, i) => `
       <section class="song">
-        ${s.title || s.note ? `<header><img src="${i % 2 ? PUP.blue : PUP.green}" alt=""><div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}${s.note ? `<p class="note-t">${esc(s.note)}</p>` : ''}</div></header>` : ''}
+        ${s.title || s.note ? `<header><img src="${AV[i % 2]}" alt=""><div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}${s.note ? `<p class="note-t">${esc(s.note)}</p>` : ''}</div></header>` : ''}
         <iframe src="https://open.spotify.com/embed/${esc(s.kind)}/${esc(s.sid)}" height="${s.kind === 'track' || s.kind === 'episode' ? 152 : 352}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="${esc(s.title || 'Spotify')}"></iframe>
       </section>`).join('') + '</div><p class="tip">登入 Spotify 的瀏覽器可以在這裡聽完整歌曲；未登入時只能試聽 30 秒。</p>';
   } catch { view.innerHTML = '<p class="empty">音樂載入失敗。</p>'; }
