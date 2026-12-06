@@ -8,7 +8,7 @@ const load = async name => {
 };
 const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('zh-TW', {year:'numeric',month:'long',day:'numeric'}); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let diaryKey = null, shown = [], musicItems = [], mFilter = '';
+let diaryKey = null, shown = [], musicItems = [], mFilter = '', cleanup = null, page = 1;
 
 /* ---------- 動態貼圖 ---------- */
 const STK = ['miku', 'dog-sushi', 'bear-sushi', 'wreath', 'bear-winter'];
@@ -98,7 +98,7 @@ async function init() {
   route();
 }
 function route() {
-  stopBoard();
+  stopBoard(); if (cleanup) { cleanup(); cleanup = null; }
   const r = (location.hash.replace('#/', '') || 'posts').split('?')[0];
   document.querySelectorAll('nav a[data-r]').forEach(a => {
     if (a.dataset.r === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -199,11 +199,28 @@ async function showPosts() {
   try {
     const { items } = await load('posts');
     items.sort((a, b) => new Date(b.date) - new Date(a.date));
-    shown = items;
+    shown = items; page = 1;
     const top = items.slice(0, 5);
-    view.innerHTML = boardHTML(top) + (items.length ? `<h2 class="sec-t">全部貼文</h2><div class="wall">${items.map(cardHTML).join('')}</div>` : '');
+    view.innerHTML = boardHTML(top) + (items.length ? `<h2 class="sec-t" id="allT">全部貼文<small>共 ${items.length} 則</small></h2><div id="wallBox"></div>` : '');
+    if (items.length) renderWall();
     startBoard(top.length);
   } catch { view.innerHTML = '<p class="empty">貼文載入失敗，請稍後再試。</p>'; }
+}
+const PER = 8;
+function pagerHTML(pages) {
+  if (pages < 2) return '';
+  const a = Math.max(1, Math.min(page - 2, pages - 4)), b = Math.min(pages, a + 4), nums = [];
+  for (let i = a; i <= b; i++) nums.push(i);
+  return `<div class="pager" role="navigation" aria-label="貼文分頁">
+    <button class="round" data-pg="prev" aria-label="上一頁" ${page === 1 ? 'disabled' : ''}>‹</button>
+    ${nums.map(n => `<button class="pgn${n === page ? ' on' : ''}" data-pg="${n}" ${n === page ? 'aria-current="page"' : ''}>${n}</button>`).join('')}
+    <button class="round" data-pg="next" aria-label="下一頁" ${page === pages ? 'disabled' : ''}>›</button>
+  </div>`;
+}
+function renderWall() {
+  const pages = Math.ceil(shown.length / PER); page = Math.min(Math.max(page, 1), pages);
+  const start = (page - 1) * PER;
+  $('#wallBox').innerHTML = `<div class="wall">${shown.slice(start, start + PER).map((p, i) => cardHTML(p, start + i)).join('')}</div>${pagerHTML(pages)}`;
 }
 function mediaHTML(list) {
   if (!list.length) return '';
@@ -226,7 +243,18 @@ dlg.addEventListener('close', () => { $('#dlgBody').innerHTML = ''; });
 view.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { openPost(+o.dataset.open); return; }
   const c = e.target.closest('[data-i]'); if (c) { openPost(+c.dataset.i); return; }
-  const g = e.target.closest('[data-g]'); if (g) { mFilter = g.dataset.g; renderMusic(); }
+  const pg = e.target.closest('[data-pg]');
+  if (pg) {
+    const v = pg.dataset.pg; page = v === 'prev' ? page - 1 : v === 'next' ? page + 1 : +v;
+    renderWall(); $('#allT').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return;
+  }
+  const dr = e.target.closest('[data-dr]');
+  if (dr) {
+    const sec = dr.closest('.drawer'), open = !sec.classList.contains('open');
+    if (open && !multiOpen) view.querySelectorAll('.drawer.open').forEach(o => setDrawer(o, false));
+    setDrawer(sec, open);
+    if (open) setTimeout(() => sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 340);
+  }
 });
 view.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const c = e.target.closest('[data-i]'); if (c) { e.preventDefault(); openPost(+c.dataset.i); } } });
 
@@ -261,45 +289,107 @@ async function showDiary() {
     }
   };
 }
+function weekdayOf(date) {
+  const [y, m, d] = (date || '').split('-').map(Number);
+  const t = new Date(y, (m || 1) - 1, d || 1);
+  return isNaN(t) ? '' : t.toLocaleDateString('zh-TW', { weekday: 'long' });
+}
 async function renderDiary(data) {
   const list = [];
   for (const en of data.entries) { try { list.push({ id: en.id, ...(await decryptJSON(diaryKey, en)) }); } catch {} }
-  list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
   if (!list.length) { view.innerHTML = emptyMsg('這本日記還是空白的。'); return; }
-  view.innerHTML = `<div class="notebook">${list.map(d => {
-    const [y, m, day] = (d.date || '').split('-');
-    return `<article class="entry">
-      <div class="d"><b>${esc(day || '')}</b><span>${esc(y || '')} / ${esc(m || '')}</span></div>
-      <div class="body">${d.title ? `<h3>${esc(d.title)}</h3>` : ''}<div class="text">${esc(d.text)}</div></div>
-    </article>`;
-  }).join('')}</div>`;
+  list.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
+  const days = new Map();
+  for (const d of list) { const k = d.date || '未標日期'; if (!days.has(k)) days.set(k, []); days.get(k).push(d); }
+  const pages = [...days.entries()].map(([date, items]) => ({ date, items }));
+  let cur = pages.length - 1, busy = false;
+  const opt = pages.map((p, i) => {
+    const [, m, d] = p.date.split('-'); const t = (p.items[0].title || p.items[0].text || '').replace(/\s+/g, ' ').slice(0, 12);
+    return `<option value="${i}">${esc(m && d ? m + '/' + d : p.date)}（${esc(weekdayOf(p.date).replace('星期', '週'))}）${esc(t)}</option>`;
+  }).join('');
+  view.innerHTML = `
+    <div class="book"><div class="leaf" id="leaf" tabindex="0" aria-live="polite"></div></div>
+    <div class="bookbar">
+      <button class="round" id="dPrev" aria-label="上一頁（較早的日記）">‹</button>
+      <div class="bk-mid"><select id="dJump" aria-label="跳到某一天">${opt}</select><span id="dNum"></span></div>
+      <button class="round" id="dNext" aria-label="下一頁（較新的日記）">›</button>
+    </div>
+    <p class="tip">一天一頁：按左右箭頭、左右滑動或用鍵盤方向鍵就能翻頁</p>`;
+  const leaf = $('#leaf');
+  const fill = () => {
+    const p = pages[cur], [y, m, d] = p.date.split('-');
+    leaf.innerHTML = `
+      <div class="pg-head"><b>${esc(d || '')}</b><span>${esc(y || '')} 年 ${esc(m || '')} 月 · ${esc(weekdayOf(p.date))}</span></div>
+      <div class="pg-body">${p.items.map(e => `<div class="pg-entry">${e.title ? `<h3>${esc(e.title)}</h3>` : ''}<div class="text">${esc(e.text)}</div></div>`).join('')}</div>
+      <div class="pg-no">— ${cur + 1} —</div>`;
+    $('#dJump').value = cur; $('#dNum').textContent = `第 ${cur + 1} 頁 / 共 ${pages.length} 頁`;
+    $('#dPrev').disabled = cur === 0; $('#dNext').disabled = cur === pages.length - 1;
+  };
+  const flip = to => {
+    if (busy || to === cur || to < 0 || to >= pages.length) return;
+    busy = true; const fwd = to > cur;
+    leaf.classList.add(fwd ? 'out-next' : 'out-prev');
+    setTimeout(() => {
+      cur = to; fill();
+      leaf.classList.remove('out-next', 'out-prev');
+      leaf.classList.add(fwd ? 'in-next' : 'in-prev'); void leaf.offsetWidth; leaf.classList.remove('in-next', 'in-prev');
+      busy = false; window.scrollTo({ top: Math.max(0, view.getBoundingClientRect().top + scrollY - 80), behavior: 'auto' });
+    }, 240);
+  };
+  $('#dPrev').onclick = () => flip(cur - 1);
+  $('#dNext').onclick = () => flip(cur + 1);
+  $('#dJump').onchange = e => flip(+e.target.value);
+  const bk = view.querySelector('.book'); let sx = null, sy = null;
+  bk.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+  bk.addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 55 && Math.abs(e.clientY - sy) < 45) flip(cur + (e.clientX < sx ? 1 : -1)); sx = null; });
+  const key = e => { if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return; if (e.key === 'ArrowLeft') flip(cur - 1); else if (e.key === 'ArrowRight') flip(cur + 1); };
+  document.addEventListener('keydown', key); cleanup = () => document.removeEventListener('keydown', key);
+  fill();
 }
 
 /* ---------- 音樂（依曲風分類） ---------- */
 async function showMusic() {
   view.innerHTML = emptyMsg('載入中…');
-  try { musicItems = (await load('music')).items; mFilter = ''; renderMusic(); }
+  try { musicItems = (await load('music')).items; renderMusic(); }
   catch { view.innerHTML = '<p class="empty">音樂載入失敗。</p>'; }
 }
+let multiOpen = false;
+function setDrawer(sec, open) {
+  if (sec.classList.contains('open') === open) return;
+  sec.classList.toggle('open', open);
+  sec.querySelector('.dr-btn').setAttribute('aria-expanded', open);
+  sec.querySelector('.dr-in').inert = !open;
+  if (!open) sec.classList.add('seen');
+}
 function renderMusic() {
-  const head = `<div class="mhead"><div><h2>音樂分享</h2><p>依曲風分類，點開就能在這裡直接播放。</p></div>${stk('miku')}</div>`;
+  multiOpen = false;
+  const head = `<div class="mhead"><div><h2>音樂分享</h2><p>點開抽屜看歌，看完可以收起來。</p></div>${stk('miku')}</div>`;
   if (!musicItems.length) { view.innerHTML = head + emptyMsg('還沒有分享的音樂。'); return; }
   const groups = new Map();
   for (const s of musicItems) { const g = (s.genre || '').trim() || '未分類'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
   const names = [...groups.keys()].sort((a, b) => (a === '未分類') - (b === '未分類'));
-  if (mFilter && !groups.has(mFilter)) mFilter = '';
-  const chips = `<div class="genres" role="group" aria-label="曲風分類">
-    <button class="gchip${mFilter ? '' : ' on'}" data-g="" aria-pressed="${!mFilter}">全部<b>${musicItems.length}</b></button>
-    ${names.map(g => `<button class="gchip${mFilter === g ? ' on' : ''}" data-g="${esc(g)}" aria-pressed="${mFilter === g}">${esc(g)}<b>${groups.get(g).length}</b></button>`).join('')}
-  </div>`;
   const song = s => `
     <section class="song">
       <header><span class="ic" aria-hidden="true">♪</span><div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}${s.note ? `<p class="note-t">${esc(s.note)}</p>` : ''}</div></header>
       <iframe src="https://open.spotify.com/embed/${esc(s.kind)}/${esc(s.sid)}" height="${s.kind === 'track' || s.kind === 'episode' ? 152 : 352}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="${esc(s.title || 'Spotify')}"></iframe>
+      <a class="alt" href="https://open.spotify.com/${esc(s.kind)}/${esc(s.sid)}" target="_blank" rel="noopener">看不到播放鍵？在 Spotify 開啟</a>
     </section>`;
-  const shownNames = mFilter ? [mFilter] : names;
-  view.innerHTML = head + chips + shownNames.map(g => `
-    <div class="grp"><h2 class="gh">${esc(g)}<small>${groups.get(g).length} 首</small></h2><div class="songs">${groups.get(g).map(song).join('')}</div></div>`).join('')
-    + '<p class="tip">登入 Spotify 的瀏覽器可以在這裡聽完整歌曲；未登入時只能試聽 30 秒。</p>';
+  const drawer = (g, i) => `
+    <section class="drawer${i === 0 ? ' open' : ''}">
+      <h2 class="dr-h"><button class="dr-btn" data-dr aria-expanded="${i === 0}" aria-controls="dr-${i}">
+        <span class="ic" aria-hidden="true">♪</span><span class="dr-name">${esc(g)}</span><small>${groups.get(g).length} 首</small>
+        <span class="dr-right"><span class="dr-seen">✓ 已看過</span><span class="chev" aria-hidden="true">⌄</span></span>
+      </button></h2>
+      <div class="dr-body" id="dr-${i}"><div class="dr-in"${i === 0 ? '' : ' inert'}><div class="songs">${groups.get(g).map(song).join('')}</div></div></div>
+    </section>`;
+  view.innerHTML = head + `
+    <div class="dr-tools">
+      <button class="ghost" id="drAll">全部展開</button><button class="ghost" id="drNone">全部收合</button>
+      <label class="multi"><input type="checkbox" id="drMulti"> 同時展開多個</label>
+    </div>` + names.map(drawer).join('')
+    + '<p class="tip">登入 Spotify 的瀏覽器可以在這裡聽完整歌曲；未登入時只能試聽 30 秒。收起抽屜時，正在播放的歌不會中斷。</p>';
+  $('#drAll').onclick = () => { multiOpen = true; $('#drMulti').checked = true; view.querySelectorAll('.drawer').forEach(d => setDrawer(d, true)); };
+  $('#drNone').onclick = () => view.querySelectorAll('.drawer').forEach(d => setDrawer(d, false));
+  $('#drMulti').onchange = e => { multiOpen = e.target.checked; };
 }
 init();
