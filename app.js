@@ -8,7 +8,7 @@ const load = async name => {
 };
 const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('zh-TW', {year:'numeric',month:'long',day:'numeric'}); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let diaryKey = null, shown = [], musicItems = [], mFilter = '', cleanup = null, page = 1;
+let diaryKey = null, shown = [], musicItems = [], mFilter = '', cleanup = null, page = 1, SITE = {};
 
 /* ---------- 動態貼圖 ---------- */
 const STK = ['miku', 'dog-sushi', 'bear-sushi', 'wreath', 'bear-winter'];
@@ -90,7 +90,7 @@ document.addEventListener('visibilitychange', () => { if (snowOn) { cancelAnimat
 /* ---------- 路由 ---------- */
 async function init() {
   try {
-    const s = await load('site');
+    const s = await load('site'); SITE = s;
     $('#siteTitle').textContent = s.title; $('#siteSub').textContent = s.subtitle || '';
     document.title = s.title;
     $('#foot').textContent = `© ${new Date().getFullYear()} ${s.title}`;
@@ -103,7 +103,7 @@ function route() {
   document.querySelectorAll('nav a[data-r]').forEach(a => {
     if (a.dataset.r === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  ({ posts: showPosts, diary: showDiary, music: showMusic }[r] || showPosts)();
+  ({ posts: showPosts, diary: showDiary, music: showMusic, guest: showGuest }[r] || showPosts)();
 }
 window.addEventListener('hashchange', route);
 
@@ -207,14 +207,14 @@ async function showPosts() {
   } catch { view.innerHTML = '<p class="empty">貼文載入失敗，請稍後再試。</p>'; }
 }
 const PER = 8;
-function pagerHTML(pages) {
+function pagerHTML(pages, cur = page, attr = 'pg') {
   if (pages < 2) return '';
-  const a = Math.max(1, Math.min(page - 2, pages - 4)), b = Math.min(pages, a + 4), nums = [];
+  const a = Math.max(1, Math.min(cur - 2, pages - 4)), b = Math.min(pages, a + 4), nums = [];
   for (let i = a; i <= b; i++) nums.push(i);
-  return `<div class="pager" role="navigation" aria-label="貼文分頁">
-    <button class="round" data-pg="prev" aria-label="上一頁" ${page === 1 ? 'disabled' : ''}>‹</button>
-    ${nums.map(n => `<button class="pgn${n === page ? ' on' : ''}" data-pg="${n}" ${n === page ? 'aria-current="page"' : ''}>${n}</button>`).join('')}
-    <button class="round" data-pg="next" aria-label="下一頁" ${page === pages ? 'disabled' : ''}>›</button>
+  return `<div class="pager" role="navigation" aria-label="分頁">
+    <button class="round" data-${attr}="prev" aria-label="上一頁" ${cur === 1 ? 'disabled' : ''}>‹</button>
+    ${nums.map(n => `<button class="pgn${n === cur ? ' on' : ''}" data-${attr}="${n}" ${n === cur ? 'aria-current="page"' : ''}>${n}</button>`).join('')}
+    <button class="round" data-${attr}="next" aria-label="下一頁" ${cur === pages ? 'disabled' : ''}>›</button>
   </div>`;
 }
 function renderWall() {
@@ -241,6 +241,8 @@ $('#dlgX').onclick = closeDlg;
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { $('#dlgBody').innerHTML = ''; });
 view.addEventListener('click', e => {
+  const gp = e.target.closest('[data-gp]');
+  if (gp) { const v = gp.dataset.gp; gbPage = v === 'prev' ? gbPage - 1 : v === 'next' ? gbPage + 1 : +v; renderGuestList(); $('#gbT').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
   const o = e.target.closest('[data-open]'); if (o) { openPost(+o.dataset.open); return; }
   const c = e.target.closest('[data-i]'); if (c) { openPost(+c.dataset.i); return; }
   const pg = e.target.closest('[data-pg]');
@@ -265,27 +267,31 @@ async function showDiary() {
   try { data = await load('diary'); } catch { view.innerHTML = '<p class="empty">日記載入失敗。</p>'; return; }
   if (!data.salt || !data.entries.length) { view.innerHTML = emptyMsg('這本日記還是空白的。'); return; }
   if (diaryKey) return renderDiary(data);
+  try { localStorage.removeItem('diary_lock'); } catch {}
+  const hint = SITE.diaryHint === undefined ? '最重要的人的生日' : String(SITE.diaryHint || '').trim();
   view.innerHTML = `
     <form class="cover gingham" id="lockForm">
       ${stk('bear-winter')}
+      <div class="hint-pop" id="hintPop" role="status" hidden></div>
       <div class="panel">
         <h2>我的日記</h2>
         <p>輸入通關密語，才能翻開這一本。</p>
         <input type="password" id="pass" placeholder="通關密語" autocomplete="off" aria-label="通關密語">
         <button id="go">翻開</button>
-        <div class="err" id="lockErr"></div>
+        <div class="err" id="lockErr" role="alert"></div>
       </div>
     </form>`;
   $('#lockForm').onsubmit = async e => {
     e.preventDefault();
-    const btn = $('#go'); btn.disabled = true; btn.textContent = '驗證中…'; $('#lockErr').textContent = '';
+    const btn = $('#go'), pop = $('#hintPop'); btn.disabled = true; btn.textContent = '驗證中…'; $('#lockErr').textContent = ''; pop.hidden = true;
     try {
       const key = await deriveKey($('#pass').value, data.salt, data.iter);
       await decryptJSON(key, data.check);
       diaryKey = key; renderDiary(data);
     } catch {
-      $('#lockErr').textContent = '密語不正確，請再試一次。';
-      btn.disabled = false; btn.textContent = '翻開';
+      $('#lockErr').textContent = '密語不正確，再試一次。';
+      if (hint) { pop.textContent = '提示：' + hint; pop.hidden = false; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show'); }
+      btn.disabled = false; btn.textContent = '翻開'; $('#pass').select();
     }
   };
 }
@@ -303,6 +309,8 @@ async function renderDiary(data) {
   for (const d of list) { const k = d.date || '未標日期'; if (!days.has(k)) days.set(k, []); days.get(k).push(d); }
   const pages = [...days.entries()].map(([date, items]) => ({ date, items }));
   let cur = pages.length - 1, busy = false;
+  const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d), ts = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd); };
+  const real = pages.filter(p => isDate(p.date)), minD = real.length ? real[0].date : '', maxD = real.length ? real[real.length - 1].date : '';
   const opt = pages.map((p, i) => {
     const [, m, d] = p.date.split('-'); const t = (p.items[0].title || p.items[0].text || '').replace(/\s+/g, ' ').slice(0, 12);
     return `<option value="${i}">${esc(m && d ? m + '/' + d : p.date)}（${esc(weekdayOf(p.date).replace('星期', '週'))}）${esc(t)}</option>`;
@@ -314,6 +322,11 @@ async function renderDiary(data) {
       <div class="bk-mid"><select id="dJump" aria-label="跳到某一天">${opt}</select><span id="dNum"></span></div>
       <button class="round" id="dNext" aria-label="下一頁（較新的日記）">›</button>
     </div>
+    <div class="bookfind">
+      <label>跳到日期<input type="date" id="dDate" min="${minD}" max="${maxD}"></label>
+      <button class="ghost" id="dFirst">最早</button><button class="ghost" id="dLast">最新</button>
+      <span id="dMsg" role="status"></span>
+    </div>
     <p class="tip">一天一頁：按左右箭頭、左右滑動或用鍵盤方向鍵就能翻頁</p>`;
   const leaf = $('#leaf');
   const fill = () => {
@@ -322,7 +335,7 @@ async function renderDiary(data) {
       <div class="pg-head"><b>${esc(d || '')}</b><span>${esc(y || '')} 年 ${esc(m || '')} 月 · ${esc(weekdayOf(p.date))}</span></div>
       <div class="pg-body">${p.items.map(e => `<div class="pg-entry">${e.title ? `<h3>${esc(e.title)}</h3>` : ''}<div class="text">${esc(e.text)}</div></div>`).join('')}</div>
       <div class="pg-no">— ${cur + 1} —</div>`;
-    $('#dJump').value = cur; $('#dNum').textContent = `第 ${cur + 1} 頁 / 共 ${pages.length} 頁`;
+    $('#dJump').value = cur; if (isDate(p.date)) $('#dDate').value = p.date; $('#dNum').textContent = `第 ${cur + 1} 頁 / 共 ${pages.length} 頁`;
     $('#dPrev').disabled = cur === 0; $('#dNext').disabled = cur === pages.length - 1;
   };
   const flip = to => {
@@ -339,6 +352,19 @@ async function renderDiary(data) {
   $('#dPrev').onclick = () => flip(cur - 1);
   $('#dNext').onclick = () => flip(cur + 1);
   $('#dJump').onchange = e => flip(+e.target.value);
+  $('#dFirst').onclick = () => { $('#dMsg').textContent = ''; flip(0); };
+  $('#dLast').onclick = () => { $('#dMsg').textContent = ''; flip(pages.length - 1); };
+  $('#dDate').onchange = e => {
+    const v = e.target.value, msg = $('#dMsg'); if (!isDate(v)) return;
+    const hit = pages.findIndex(p => p.date === v);
+    if (hit >= 0) { msg.textContent = ''; flip(hit); return; }
+    let best = -1, bd = Infinity;
+    pages.forEach((p, i) => { if (!isDate(p.date)) return; const dd = Math.abs(ts(p.date) - ts(v)); if (dd < bd || (dd === bd && ts(p.date) < ts(pages[best].date))) { bd = dd; best = i; } });
+    if (best < 0) return;
+    const f = d => d.slice(5).replace('-', '/');
+    msg.textContent = `${f(v)} 沒有寫日記，已跳到最接近的 ${f(pages[best].date)}。`;
+    if (best === cur) $('#dDate').value = pages[best].date; else flip(best);
+  };
   const bk = view.querySelector('.book'); let sx = null, sy = null;
   bk.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
   bk.addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 55 && Math.abs(e.clientY - sy) < 45) flip(cur + (e.clientX < sx ? 1 : -1)); sx = null; });
@@ -391,5 +417,80 @@ function renderMusic() {
   $('#drAll').onclick = () => { multiOpen = true; $('#drMulti').checked = true; view.querySelectorAll('.drawer').forEach(d => setDrawer(d, true)); };
   $('#drNone').onclick = () => view.querySelectorAll('.drawer').forEach(d => setDrawer(d, false));
   $('#drMulti').onchange = e => { multiOpen = e.target.checked; };
+}
+/* ---------- 留言板 ---------- */
+const GB_PER = 10;
+let gbItems = [], gbPage = 1;
+const fmtDT = iso => { const t = new Date(iso); return isNaN(t) ? esc(iso) : t.toLocaleString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
+async function gbCall(body) {
+  const api = SITE.guestbookApi, ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const r = body
+      ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl.signal })
+      : await fetch(api + (api.includes('?') ? '&' : '?') + 't=' + Date.now(), { signal: ctrl.signal });
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+function renderGuestList() {
+  const box = $('#gbList'); if (!box) return;
+  const n = gbItems.length, pages = Math.max(1, Math.ceil(n / GB_PER)); gbPage = Math.min(Math.max(gbPage, 1), pages);
+  const nEl = $('#gbN'); if (nEl) nEl.textContent = `共 ${n} 則`;
+  if (!n) { box.innerHTML = emptyMsg('還沒有留言，當第一個留言的人吧！'); return; }
+  const start = (gbPage - 1) * GB_PER;
+  box.innerHTML = gbItems.slice(start, start + GB_PER).map((m, i) => {
+    const who = (m.name || '').trim(), anon = !who;
+    return `<article class="gb-card c${(start + i) % 4}">
+      <header><span class="gb-av" aria-hidden="true">${anon ? '?' : esc([...who][0])}</span>
+        <div><b class="gb-who">${anon ? '匿名' : esc(who)}</b><time datetime="${esc(m.time)}">${fmtDT(m.time)}</time></div></header>
+      <p class="text">${esc(m.message)}</p>
+    </article>`;
+  }).join('') + pagerHTML(pages, gbPage, 'gp');
+}
+async function showGuest() {
+  const head = `<div class="mhead"><div><h2>留言板</h2><p>歡迎留下想說的話，可以署名，也可以匿名。</p></div>${stk('dog-sushi')}</div>`;
+  if (!SITE.guestbookApi) { view.innerHTML = head + emptyMsg('留言板還在準備中，稍後再來看看。'); return; }
+  let savedName = ''; try { savedName = localStorage.getItem('gb_name') || ''; } catch {}
+  view.innerHTML = head + `
+    <form class="gb-form" id="gbForm" autocomplete="off">
+      <div class="gb-row">
+        <label class="gb-name">你是誰<input id="gbName" maxlength="20" placeholder="暱稱（可不填）" value="${esc(savedName)}"></label>
+        <label class="gb-anon"><input type="checkbox" id="gbAnon"> 匿名留言</label>
+      </div>
+      <label>想說的話<textarea id="gbMsg" maxlength="500" placeholder="寫下你想說的話…"></textarea></label>
+      <input class="hp" id="gbHp" tabindex="-1" aria-hidden="true" autocomplete="off">
+      <div class="gb-foot"><span id="gbCount">0 / 500</span><button id="gbSend">送出留言</button></div>
+      <div class="err" id="gbErr" role="alert"></div><div class="ok" id="gbOk" role="status"></div>
+    </form>
+    <h2 class="sec-t" id="gbT">所有留言<small id="gbN"></small></h2>
+    <div id="gbList">${emptyMsg('載入中…')}</div>`;
+  const form = $('#gbForm');
+  $('#gbAnon').onchange = e => { $('#gbName').disabled = e.target.checked; };
+  $('#gbMsg').oninput = e => { $('#gbCount').textContent = `${e.target.value.length} / 500`; };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const err = $('#gbErr'), ok = $('#gbOk'); err.textContent = ''; ok.textContent = '';
+    const msg = $('#gbMsg').value.trim();
+    if (!msg) { err.textContent = '請先寫點內容再送出。'; return; }
+    let last = 0; try { last = Number(localStorage.getItem('gb_last') || 0); } catch {}
+    const wait = Math.ceil((last + 15000 - Date.now()) / 1000);
+    if (wait > 0) { err.textContent = `請等 ${wait} 秒後再留言。`; return; }
+    const btn = $('#gbSend'); btn.disabled = true; btn.textContent = '送出中…';
+    try {
+      const anon = $('#gbAnon').checked, name = anon ? '' : $('#gbName').value.trim();
+      const r = await gbCall({ action: 'post', name, message: msg, hp: $('#gbHp').value });
+      if (!r.ok) throw new Error(r.error || '送出失敗');
+      try { localStorage.setItem('gb_last', String(Date.now())); if (!anon) localStorage.setItem('gb_name', name); } catch {}
+      $('#gbMsg').value = ''; $('#gbCount').textContent = '0 / 500'; ok.textContent = '已送出，謝謝你的留言！';
+      const st = view.querySelector('.mhead .stk'); if (st) st.click();
+      if (r.item) { gbItems.unshift(r.item); gbPage = 1; renderGuestList(); }
+    } catch (ex) {
+      err.textContent = ex.message && !/fetch|abort|network/i.test(ex.message) ? ex.message : '送出失敗，請稍後再試。';
+    }
+    btn.disabled = false; btn.textContent = '送出留言';
+  };
+  try {
+    const r = await gbCall(); if (!r.ok) throw new Error();
+    gbItems = r.items || []; gbPage = 1; renderGuestList();
+  } catch { const box = $('#gbList'); if (box) box.innerHTML = '<p class="empty">留言載入失敗，請稍後再試。</p>'; }
 }
 init();
