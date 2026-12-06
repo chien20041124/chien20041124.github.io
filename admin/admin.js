@@ -235,26 +235,55 @@ $('#dList').onclick = async e => {
   }
 };
 
-/* ---------- 音樂 ---------- */
-let songs = [];
+/* ---------- 音樂（含曲風分類） ---------- */
+let songs = [], editingSong = null;
+const PRESET_GENRES = ['流行', '嘻哈', '搖滾', '電子', 'R&B', '民謠', '爵士', '古典', '韓流', '日系', '動漫遊戲', '聖誕', '其他'];
 async function loadMusic() { songs = (await readJSON('data/music.json', { items: [] })).data.items; renderMusic(); }
+function genreOptions() {
+  const used = [...new Set(songs.map(s => (s.genre || '').trim()).filter(Boolean))];
+  return [...used, ...PRESET_GENRES.filter(g => !used.includes(g))];
+}
 function renderMusic() {
+  const opts = genreOptions();
+  $('#genreList').innerHTML = opts.map(g => `<option value="${esc(g)}">`).join('');
+  $('#gQuick').innerHTML = opts.map(g => `<button type="button" class="ghost" data-g="${esc(g)}">${esc(g)}</button>`).join('');
   $('#mList').innerHTML = songs.map((s, i) => `
-    <div class="item"><div class="t">${esc(s.title || s.kind + ' · ' + s.sid)}<small>${esc(s.note || '')}</small></div>
+    <div class="item"><div class="t">${esc(s.title || s.kind + ' · ' + s.sid)}<small>${esc((s.genre || '').trim() || '未分類')}${s.note ? ' · ' + esc(s.note) : ''}</small></div>
     <div class="ops"><button class="ghost" data-u="${i}" ${i ? '' : 'disabled'}>↑</button><button class="ghost" data-n="${i}" ${i < songs.length - 1 ? '' : 'disabled'}>↓</button>
     <button class="ghost" data-e="${i}">編輯</button><button class="danger" data-d="${i}">刪除</button></div></div>`).join('') || '<p class="hint">還沒有音樂。</p>';
+}
+function resetSong() {
+  editingSong = null;
+  $('#mUrl').value = $('#mTitle').value = $('#mGenre').value = $('#mNote').value = '';
+  $('#mTitleH').textContent = '新增音樂'; $('#mSave').textContent = '新增'; $('#mCancel').hidden = true; $('#mErr').textContent = '';
+  $('#mUrlHint').textContent = '在 Spotify 對歌曲、專輯或播放清單按「分享 → 複製連結」，貼在這裡就可以。';
 }
 async function saveMusic(fn, msg) {
   songs = (await update('data/music.json', d => ({ items: fn(d.items) }), msg, { items: [] })).items; renderMusic();
 }
+$('#gQuick').onclick = e => { const g = e.target.dataset.g; if (g) $('#mGenre').value = g; };
+$('#mCancel').onclick = resetSong;
 $('#mSave').onclick = async () => {
   const btn = $('#mSave'); $('#mErr').textContent = ''; busy(btn, true);
   try {
-    const m = $('#mUrl').value.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/);
-    if (!m) throw new Error('請貼上 Spotify 的分享連結（open.spotify.com/...）。');
-    const item = { id: uid(), kind: m[1], sid: m[2], title: $('#mTitle').value.trim(), note: $('#mNote').value.trim() };
-    await saveMusic(items => [item, ...items], '新增音樂');
-    $('#mUrl').value = $('#mTitle').value = $('#mNote').value = ''; toast('已新增');
+    const url = $('#mUrl').value.trim();
+    let kind, sid;
+    if (url) {
+      const m = url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/);
+      if (!m) throw new Error('請貼上 Spotify 的分享連結（open.spotify.com/...）。');
+      kind = m[1]; sid = m[2];
+    } else if (!editingSong) throw new Error('請貼上 Spotify 的分享連結（open.spotify.com/...）。');
+    const base = { title: $('#mTitle').value.trim(), note: $('#mNote').value.trim(), genre: $('#mGenre').value.trim() };
+    if (editingSong) {
+      const id = editingSong.id;
+      await saveMusic(a => a.map(o => o.id === id ? { ...o, ...base, ...(kind ? { kind, sid } : {}) } : o), '編輯音樂');
+      toast('已儲存變更');
+    } else {
+      const item = { id: uid(), kind, sid, ...base };
+      await saveMusic(a => [item, ...a], '新增音樂');
+      toast('已新增');
+    }
+    resetSong();
   } catch (err) { $('#mErr').textContent = err.message; }
   busy(btn, false);
 };
@@ -266,9 +295,11 @@ $('#mList').onclick = async e => {
       const up = t.dataset.u !== undefined, x = id(+(t.dataset.u ?? t.dataset.n));
       await saveMusic(a => { const i = a.findIndex(s => s.id === x), j = up ? i - 1 : i + 1; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; }, '調整順序');
     } else if (t.dataset.e !== undefined) {
-      const s = songs[+t.dataset.e], title = prompt('標題', s.title || ''); if (title === null) return;
-      const note = prompt('想說的話', s.note || ''); if (note === null) return;
-      await saveMusic(a => a.map(o => o.id === s.id ? { ...o, title: title.trim(), note: note.trim() } : o), '編輯音樂'); toast('已儲存');
+      const s = songs[+t.dataset.e]; editingSong = s;
+      $('#mUrl').value = ''; $('#mTitle').value = s.title || ''; $('#mGenre').value = s.genre || ''; $('#mNote').value = s.note || '';
+      $('#mTitleH').textContent = '編輯音樂'; $('#mSave').textContent = '儲存變更'; $('#mCancel').hidden = false;
+      $('#mUrlHint').textContent = '不想換歌的話，這一欄留空就好。';
+      location.hash = 'music'; window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   } catch (err) { toast(err.message); }
 };
