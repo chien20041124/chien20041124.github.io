@@ -305,16 +305,70 @@ $('#mList').onclick = async e => {
 };
 
 /* ---------- 網站設定 ---------- */
+let gApi = '';
 async function loadSite() {
   const { data } = await readJSON('data/site.json', { title: '我的小站', subtitle: '' });
   $('#sTitle').value = data.title || ''; $('#sSub').value = data.subtitle || '';
+  $('#sHint').value = data.diaryHint === undefined ? '最重要的人的生日' : (data.diaryHint || '');
+  $('#sApi').value = data.guestbookApi || '';
+  gApi = (data.guestbookApi || '').trim(); showApiHint();
+}
+function showApiHint() {
+  $('#gApiHint').textContent = gApi ? '留言板後端已設定，按「載入留言」就能看到所有留言。' : '還沒有設定留言板後端網址，請先到「網站設定」填入。';
 }
 $('#sSave').onclick = async () => {
   const btn = $('#sSave'); $('#sErr').textContent = ''; busy(btn, true);
   try {
-    await update('data/site.json', () => ({ title: $('#sTitle').value.trim() || '我的小站', subtitle: $('#sSub').value.trim() }), '更新網站設定', {});
-    toast('已儲存');
+    const api = $('#sApi').value.trim();
+    if (api && !/^https:\/\//.test(api)) throw new Error('留言板後端網址要以 https:// 開頭。');
+    await update('data/site.json', d => ({ ...d, title: $('#sTitle').value.trim() || '我的小站', subtitle: $('#sSub').value.trim(), diaryHint: $('#sHint').value.trim(), guestbookApi: api }), '更新網站設定', {});
+    gApi = api; showApiHint(); toast('已儲存');
   } catch (err) { $('#sErr').textContent = err.message; }
+  busy(btn, false);
+};
+
+/* ---------- 留言板管理 ---------- */
+let gItems = [];
+const gKeyGet = () => { try { return localStorage.getItem('gb_key') || ''; } catch { return ''; } };
+$('#gKey').value = gKeyGet();
+async function gCall(body) {
+  const r = body
+    ? await fetch(gApi, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+    : await fetch(gApi + (gApi.includes('?') ? '&' : '?') + 't=' + Date.now());
+  return r.json();
+}
+function renderGuest() {
+  $('#gList').innerHTML = gItems.map(m => {
+    const who = (m.name || '').trim() || '匿名', t = new Date(m.time);
+    return `<label class="gm"><input type="checkbox" value="${esc(m.id)}"><span class="b"><b>${esc(who)}</b><small>${isNaN(t) ? esc(m.time) : t.toLocaleString('zh-TW', { hour12: false })}</small><span class="t2">${esc(m.message)}</span></span></label>`;
+  }).join('') || '<p class="hint">還沒有留言。</p>';
+}
+$('#gLoad').onclick = async () => {
+  const btn = $('#gLoad'); $('#gErr').textContent = ''; busy(btn, true);
+  try {
+    if (!gApi) throw new Error('還沒有設定留言板後端網址，請先到「網站設定」填入。');
+    const r = await gCall(); if (!r.ok) throw new Error('讀取失敗');
+    gItems = r.items || []; renderGuest(); toast(`共 ${gItems.length} 則留言`);
+  } catch (err) { $('#gErr').textContent = err.message === 'Failed to fetch' ? '連不上留言板後端，請確認網址是否正確。' : err.message; }
+  busy(btn, false);
+};
+$('#gAll').onclick = () => {
+  const boxes = [...document.querySelectorAll('#gList input[type=checkbox]')];
+  const all = boxes.length && boxes.every(b => b.checked); boxes.forEach(b => b.checked = !all);
+};
+$('#gDel').onclick = async () => {
+  const ids = [...document.querySelectorAll('#gList input:checked')].map(i => i.value);
+  $('#gErr').textContent = '';
+  if (!ids.length) { $('#gErr').textContent = '請先勾選要刪除的留言。'; return; }
+  const key = $('#gKey').value; if (!key) { $('#gErr').textContent = '請輸入留言板管理密碼。'; return; }
+  if (!confirm(`確定要刪除這 ${ids.length} 則留言嗎？刪除後無法復原。`)) return;
+  const btn = $('#gDel'); busy(btn, true);
+  try {
+    const r = await gCall({ action: 'delete', key, ids });
+    if (!r.ok) throw new Error(r.error || '刪除失敗');
+    try { localStorage.setItem('gb_key', key); } catch {}
+    gItems = gItems.filter(m => !ids.includes(m.id)); renderGuest(); toast(`已刪除 ${r.removed ?? ids.length} 則`);
+  } catch (err) { $('#gErr').textContent = err.message === 'Failed to fetch' ? '連不上留言板後端。' : err.message; }
   busy(btn, false);
 };
 
