@@ -1,4 +1,6 @@
 {
  "title": "飯糰的家",
- "subtitle": "飯糰底迪的日常"
+ "subtitle": "飯糰底迪的日常",
+ "diaryHint": "最重要的人的生日",
+ "guestbookApi": "https://script.google.com/macros/s/AKfycby5PzGwDVgQRNVxiB7kxRXW8T3hamhzwGMJeYQW-H3mew09eYMMqWsIX09gu3pMsol2/exec"
 }
