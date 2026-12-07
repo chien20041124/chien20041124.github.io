@@ -13,53 +13,23 @@
 <body>
 <div class="garland"></div>
 <div class="lights" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
-<img class="stk a-swing hang" id="hangStk" src="assets/stk-wreath.webp" alt="" draggable="false">
-
-<!-- 全站動態貼圖舞台：開飛機、睡覺、感冒、海邊拍照等完整去背動畫，切換任何分頁都會一直陪伴 -->
-<div class="scene-stickers" id="sceneStickers" aria-hidden="true">
-  <img class="stk scene-stk s-plane a-fly" id="scPlane" src="assets/stk-maltese-plane.webp" alt="" draggable="false" title="一起去旅行 ✈">
-  <img class="stk scene-stk s-sleep a-sleep" id="scSleep" src="assets/stk-maltese-sleep.webp" alt="" draggable="false" title="呼呼大睡中 Zzz">
-  <img class="stk scene-stk s-moon a-rock" id="scMoon" src="assets/stk-maltese-moon.webp" alt="" draggable="false" title="晚安月亮小狗">
-  <img class="stk scene-stk s-hoodie a-bounce" id="scHoodie" src="assets/stk-maltese-hoodie.webp" alt="" draggable="false" title="毛絨絨連帽衣">
-</div>
-
 <div class="wrap">
   <header class="hero">
-    <h1 id="siteTitle">我的小站</h1>
-    <p class="sub" id="siteSub"></p>
+    <figure class="banner">
+      <img src="assets/xmas-snow.jpg" alt="雪地裡的兩隻小狗與雪人">
+      <figcaption><h1 id="siteTitle">我的小站</h1><p class="sub" id="siteSub"></p></figcaption>
+      <button class="snowbtn" id="snowBtn" aria-pressed="true" aria-label="開關下雪動畫" title="開關下雪">❄</button>
+    </figure>
   </header>
-  <div class="navrow">
-    <nav id="nav">
-      <a href="#/posts" data-r="posts">我的貼文</a>
-      <a href="#/diary" data-r="diary">我的日記</a>
-      <a href="#/music" data-r="music">音樂分享</a>
-      <a href="#/works" data-r="works">我的作品</a>
-      <a href="#/guest" data-r="guest">留言板</a>
-      <a href="admin/" class="admin">管理</a>
-    </nav>
-    <button class="theme-btn" id="themeBtn" aria-pressed="false" aria-label="切換主題風格" title="切換線條小狗主題">🐶</button>
-    <button class="snowbtn" id="snowBtn" aria-pressed="true" aria-label="開關下雪動畫" title="開關下雪">❄</button>
-  </div>
+  <nav class="site-nav" id="nav">
+    <a href="#/posts" data-r="posts">我的貼文</a>
+    <a href="#/diary" data-r="diary">我的日記</a>
+    <a href="#/music" data-r="music">音樂分享</a>
+    <a href="admin/" class="admin">管理</a>
+  </nav>
   <main id="view" aria-live="polite"></main>
-  <footer>
-    <div class="pair" id="footPair"><img class="stk a-chomp" src="assets/stk-dog-sushi.webp" alt="" draggable="false"><img class="stk a-chomp d2" src="assets/stk-bear-sushi.webp" alt="" draggable="false"></div>
-    <span id="foot"></span>
-    <small>插圖版權屬原作者所有（含 © MALTESE、初音ミク © Crypton Future Media）</small>
-  </footer>
+  <footer><img src="assets/av-white.jpg" alt=""><span id="foot"></span><small>插圖版權屬原作者所有（含 © MALTESE）</small></footer>
 </div>
-
-<!-- 螢幕邊緣互動拍打小寵物（全站每個畫面都會出現，點擊或切換分頁會隨機輪換動作與互動） -->
-<div class="edge-pets" id="edgePets" aria-hidden="true">
-  <div class="edge-pet pet-left" id="edgePetLeft" title="戳戳我看看！">
-    <span class="pet-bubble" id="petBubbleLeft"></span>
-    <img class="stk a-shiver" id="edgeImgLeft" src="assets/stk-maltese-care.webp" alt="" draggable="false">
-  </div>
-  <div class="edge-pet pet-right" id="edgePetRight" title="拍拍螢幕邊緣！">
-    <span class="pet-bubble" id="petBubbleRight"></span>
-    <img class="stk a-paw" id="edgeImgRight" src="assets/stk-maltese-tap.gif" alt="" draggable="false">
-  </div>
-</div>
-
 <canvas id="snow" aria-hidden="true"></canvas>
 <dialog id="dlg"><button class="x" id="dlgX" aria-label="關閉">×</button><div class="dlg" id="dlgBody"></div></dialog>
 <script src="crypto.js"></script>
