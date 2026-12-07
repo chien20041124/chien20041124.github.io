@@ -40,10 +40,11 @@ function applyTheme(theme, save) {
       ? `<img class="stk a-chomp" data-pair-role="tan" src="assets/stk-maltese-tan.webp" alt="" draggable="false"><img class="stk a-chomp d2" data-pair-role="white" src="assets/stk-maltese-white.webp" alt="" draggable="false">`
       : `<img class="stk a-chomp" data-pair-role="dog" src="assets/stk-dog-sushi.webp" alt="" draggable="false"><img class="stk a-chomp d2" data-pair-role="bear" src="assets/stk-bear-sushi.webp" alt="" draggable="false">`;
   }
-  // 更新螢幕邊緣左側呼應角色
+  // 更新螢幕邊緣左側呼應角色（在所有分頁都顯示完整的線條小狗動態貼圖）
   const edgeLeft = $('#edgeImgLeft');
   if (edgeLeft) {
-    edgeLeft.src = isMaltese ? 'assets/stk-maltese-white.webp' : 'assets/stk-bear-winter.webp';
+    edgeLeft.src = isMaltese ? 'assets/stk-maltese-care.webp' : 'assets/stk-maltese-laptop.webp';
+    edgeLeft.className = 'stk ' + (isMaltese ? 'a-shiver' : 'a-float');
   }
   if (save) {
     try { localStorage.setItem('site_theme', currentTheme); } catch {}
@@ -60,7 +61,7 @@ $('#themeBtn').onclick = () => {
 
 /* ---------- 動態貼圖與互相互動 ---------- */
 const STK_DEFAULT = ['miku', 'dog-sushi', 'bear-sushi', 'wreath', 'bear-winter'];
-const STK_MALTESE = ['maltese-plane', 'maltese-beach', 'maltese-airport', 'maltese-sleep', 'maltese-moon', 'maltese-hoodie', 'maltese-laptop', 'maltese-care'];
+const STK_MALTESE = ['maltese-plane', 'maltese-sleep', 'maltese-moon', 'maltese-care', 'maltese-hoodie', 'maltese-airport', 'maltese-beach', 'maltese-laptop'];
 
 const ANIM = {
   miku: 'a-float',
@@ -71,18 +72,22 @@ const ANIM = {
   'maltese-tap': 'a-paw',
   'maltese-tan': 'a-chomp',
   'maltese-white': 'a-bounce',
-  'maltese-pair': 'a-float'
+  'maltese-pair': 'a-float',
+  'maltese-plane': 'a-fly',
+  'maltese-sleep': 'a-sleep',
+  'maltese-moon': 'a-rock',
+  'maltese-care': 'a-shiver',
+  'maltese-hoodie': 'a-bounce',
+  'maltese-airport': 'a-scoot',
+  'maltese-beach': 'a-float',
+  'maltese-laptop': 'a-type'
 };
 
 const stk = name => {
   if (currentTheme === 'maltese' && STK_DEFAULT.includes(name)) {
     const idx = STK_DEFAULT.indexOf(name);
-    const mapped = ['maltese-tap', 'maltese-tan', 'maltese-white', 'maltese-pair', 'maltese-white'][idx] || 'maltese-tap';
-    const ext = mapped === 'maltese-tap' ? 'gif' : 'webp';
-    return `<img class="stk ${ANIM[mapped] || 'a-bounce'}" src="assets/stk-${mapped}.${ext}" alt="" draggable="false">`;
-  }
-  if (name.startsWith('maltese-') && !name.startsWith('maltese-tap') && !name.startsWith('maltese-tan') && !name.startsWith('maltese-white') && !name.startsWith('maltese-pair')) {
-    return `<img class="stk a-float art-card-stk" src="assets/${name}.jpg" alt="" draggable="false">`;
+    const mapped = ['maltese-plane', 'maltese-sleep', 'maltese-care', 'maltese-moon', 'maltese-hoodie'][idx] || 'maltese-plane';
+    return `<img class="stk ${ANIM[mapped] || 'a-float'}" src="assets/stk-${mapped}.webp" alt="" draggable="false">`;
   }
   const ext = name === 'maltese-tap' ? 'gif' : 'webp';
   return `<img class="stk ${ANIM[name] || 'a-float'}" src="assets/stk-${name}.${ext}" alt="" draggable="false">`;
@@ -90,8 +95,7 @@ const stk = name => {
 
 const randStk = () => {
   if (currentTheme === 'maltese') {
-    const pool = ['maltese-tap', 'maltese-tan', 'maltese-white', 'maltese-pair'];
-    return pool[Math.floor(Math.random() * pool.length)];
+    return STK_MALTESE[Math.floor(Math.random() * STK_MALTESE.length)];
   }
   return STK_DEFAULT[Math.floor(Math.random() * STK_DEFAULT.length)];
 };
@@ -255,12 +259,26 @@ async function init() {
   } catch {}
   route();
 }
+const ROUTE_LEFT_STK = {
+  posts: ['maltese-care', 'a-shiver', '感冒要多喝溫水喔 ☕'],
+  diary: ['maltese-sleep', 'a-sleep', '寫完日記準備睡覺 Zzz'],
+  music: ['maltese-hoodie', 'a-bounce', '跟著節奏一起搖擺 ♪'],
+  works: ['maltese-beach', 'a-float', '幫作品拍張照 📷'],
+  guest: ['maltese-airport', 'a-scoot', '歡迎來留言板玩 🧳']
+};
+
 function route() {
   stopBoard(); if (cleanup) { cleanup(); cleanup = null; }
   const r = (location.hash.replace('#/', '') || 'posts').split('?')[0];
   document.querySelectorAll('nav a[data-r]').forEach(a => {
     if (a.dataset.r === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  const edgeLeft = $('#edgeImgLeft');
+  const pair = ROUTE_LEFT_STK[r] || ROUTE_LEFT_STK.posts;
+  if (edgeLeft) {
+    edgeLeft.src = `assets/stk-${pair[0]}.webp`;
+    edgeLeft.className = `stk ${pair[1]}`;
+  }
   ({ posts: showPosts, diary: showDiary, music: showMusic, works: showWorks, guest: showGuest }[r] || showPosts)();
 }
 window.addEventListener('hashchange', route);
@@ -486,7 +504,7 @@ async function renderDiary(data) {
       <button class="ghost" id="dFirst">最早</button><button class="ghost" id="dLast">最新</button>
       <span id="dMsg" role="status"></span>
     </div>
-    <p class="tip">一天一頁：按左右箭頭、左右滑動或用鍵盤方向鍵就能翻頁</p>`;
+    <p class="tip">一天一頁：按左右箭頭、左右滑動或用鍵盤方向鍵就能翻頁</p><div class="pair" style="justify-content:center;margin-top:14px">${stk('maltese-sleep')}${stk('maltese-moon')}</div>`;
   const leaf = $('#leaf');
   const fill = () => {
     const p = pages[cur], [y, m, d] = p.date.split('-');
@@ -548,7 +566,7 @@ function setDrawer(sec, open) {
 }
 function renderMusic() {
   multiOpen = false;
-  const head = `<div class="mhead"><div><h2>音樂分享</h2><p>點開抽屜看歌，看完可以收起來。</p></div>${stk('miku')}</div>`;
+  const head = `<div class="mhead"><div><h2>音樂分享</h2><p>點開抽屜看歌，看完可以收起來。</p></div><div class="pair">${stk('maltese-hoodie')}${stk('miku')}</div></div>`;
   if (!musicItems.length) { view.innerHTML = head + emptyMsg('還沒有分享的音樂。'); return; }
   const groups = new Map();
   for (const s of musicItems) { const g = (s.genre || '').trim() || '未分類'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
@@ -584,7 +602,7 @@ async function showWorks() {
     const data = await load('works');
     const items = data.items || [];
     if (!items.length) { view.innerHTML = `<div class="mhead"><div><h2>我的作品</h2><p>收藏每一份創作與靈感。</p></div>${stk('miku')}</div>` + emptyMsg('目前還沒有作品。'); return; }
-    view.innerHTML = `<div class="mhead"><div><h2>我的作品</h2><p>畫下的每一筆，都是值得收藏的作品。</p></div>${stk('miku')}</div>
+    view.innerHTML = `<div class="mhead"><div><h2>我的作品</h2><p>畫下的每一筆，都是值得收藏的作品。</p></div><div class="pair">${stk('maltese-beach')}${stk('maltese-laptop')}</div></div>
       <div class="art-grid">${items.map((w,i)=>`<article class="art-card" data-art="${i}">
         <button class="art-image" type="button" aria-label="查看作品：${esc(w.title || '未命名作品')}"><img src="${esc(w.src)}" alt="${esc(w.title || '作品圖片')}" loading="lazy"></button>
         <div class="art-caption"><h3>${esc(w.title || '未命名作品')}</h3>${w.description ? `<p>${esc(w.description)}</p>` : ''}</div>
@@ -625,7 +643,7 @@ function renderGuestList() {
   }).join('') + pagerHTML(pages, gbPage, 'gp');
 }
 async function showGuest() {
-  const head = `<div class="mhead"><div><h2>留言板</h2><p>歡迎留下想說的話，可以署名，也可以匿名。</p></div>${stk('dog-sushi')}</div>`;
+  const head = `<div class="mhead"><div><h2>留言板</h2><p>歡迎留下想說的話，可以署名，也可以匿名。</p></div><div class="pair">${stk('maltese-care')}${stk('maltese-airport')}</div></div>`;
   if (!SITE.guestbookApi) { view.innerHTML = head + emptyMsg('留言板還在準備中，稍後再來看看。'); return; }
   let savedName = ''; try { savedName = localStorage.getItem('gb_name') || ''; } catch {}
   view.innerHTML = head + `

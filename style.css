@@ -472,3 +472,61 @@ html:not([data-theme="maltese"]) .pet-left{opacity:.92}
   .pet-bubble{font-size:11px;padding:1px 8px;top:-28px}
   .slide .stk.art-card-stk{height:44%;max-width:44%;border-radius:14px}
 }
+
+/* =========================================================
+   完整去背線條小狗貼圖專屬動畫 & 全站陪伴舞台
+   ========================================================= */
+.a-fly{animation:planeFly 4.2s ease-in-out infinite}
+@keyframes planeFly{
+  0%,100%{transform:translate(0,0) rotate(-4deg)}
+  25%{transform:translate(10px,-12px) rotate(3deg)}
+  50%{transform:translate(-6px,-18px) rotate(-2deg)}
+  75%{transform:translate(8px,-7px) rotate(4deg)}
+}
+.a-sleep{animation:sleepBreathe 3.4s ease-in-out infinite}
+@keyframes sleepBreathe{
+  0%,100%{transform:scale(1,1) rotate(0deg)}
+  50%{transform:scale(1.05,.95) translateY(2px) rotate(-2deg)}
+}
+.a-rock{animation:moonRock 3.8s ease-in-out infinite;transform-origin:50% 85%}
+@keyframes moonRock{
+  0%,100%{transform:rotate(-6deg) translateY(0)}
+  50%{transform:rotate(6deg) translateY(-6px)}
+}
+.a-shiver{animation:careShiver 2.8s ease-in-out infinite}
+@keyframes careShiver{
+  0%,60%,100%{transform:translateX(0) rotate(0)}
+  66%{transform:translateX(-2px) rotate(-1.5deg)}
+  72%{transform:translateX(2px) rotate(1.5deg)}
+  78%{transform:translateX(-2px) rotate(-1deg)}
+  84%{transform:translateX(2px) rotate(1deg)}
+}
+.a-scoot{animation:airportScoot 3s ease-in-out infinite}
+@keyframes airportScoot{
+  0%,100%{transform:translateX(0) rotate(0deg)}
+  35%{transform:translateX(9px) translateY(-4px) rotate(3deg)}
+  70%{transform:translateX(-5px) rotate(-2deg)}
+}
+.a-type{animation:laptopType 1.8s ease-in-out infinite}
+@keyframes laptopType{
+  0%,100%{transform:translateY(0) scale(1)}
+  50%{transform:translateY(-4px) scale(1.03,.98)}
+}
+
+/* 全站固定飄浮貼圖舞台（每個分頁都能看到開飛機、睡覺、月亮小狗） */
+.scene-stickers{position:fixed;inset:0;pointer-events:none;z-index:22;overflow:hidden}
+.scene-stk{position:fixed;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 4px 0 rgba(30,43,69,.22));transition:transform .25s ease}
+.scene-stk:hover{transform:scale(1.08)}
+.s-plane{top:74px;left:18px;width:clamp(92px,11vw,138px)}
+.s-sleep{top:44%;right:14px;width:clamp(82px,9.5vw,118px)}
+.s-moon{top:46%;left:14px;width:clamp(82px,9.5vw,118px)}
+.s-hoodie{top:185px;right:18px;width:clamp(76px,8.5vw,108px)}
+
+@media (max-width:1180px){
+  .s-sleep,.s-moon,.s-hoodie{width:76px;opacity:.88}
+  .s-plane{width:88px;top:64px;left:8px}
+}
+@media (max-width:768px){
+  .s-sleep,.s-moon,.s-hoodie{display:none}
+  .s-plane{width:74px;top:54px;left:6px}
+}
