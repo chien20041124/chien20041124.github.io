@@ -103,7 +103,7 @@ function route() {
   document.querySelectorAll('nav a[data-r]').forEach(a => {
     if (a.dataset.r === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  ({ posts: showPosts, diary: showDiary, music: showMusic, guest: showGuest }[r] || showPosts)();
+  ({ posts: showPosts, diary: showDiary, music: showMusic, works: showWorks, guest: showGuest }[r] || showPosts)();
 }
 window.addEventListener('hashchange', route);
 
@@ -397,7 +397,7 @@ function renderMusic() {
   const song = s => `
     <section class="song">
       <header><span class="ic" aria-hidden="true">♪</span><div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}${s.note ? `<p class="note-t">${esc(s.note)}</p>` : ''}</div></header>
-      <iframe src="https://open.spotify.com/embed/${esc(s.kind)}/${esc(s.sid)}" height="${s.kind === 'track' || s.kind === 'episode' ? 152 : 352}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="${esc(s.title || 'Spotify')}"></iframe>
+      <iframe src="https://open.spotify.com/embed/${esc(s.kind)}/${esc(s.sid)}" height="${s.kind === 'track' || s.kind === 'episode' ? 80 : 152}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="${esc(s.title || 'Spotify')}"></iframe>
       <a class="alt" href="https://open.spotify.com/${esc(s.kind)}/${esc(s.sid)}" target="_blank" rel="noopener">看不到播放鍵？在 Spotify 開啟</a>
     </section>`;
   const drawer = (g, i) => `
@@ -417,6 +417,25 @@ function renderMusic() {
   $('#drAll').onclick = () => { multiOpen = true; $('#drMulti').checked = true; view.querySelectorAll('.drawer').forEach(d => setDrawer(d, true)); };
   $('#drNone').onclick = () => view.querySelectorAll('.drawer').forEach(d => setDrawer(d, false));
   $('#drMulti').onchange = e => { multiOpen = e.target.checked; };
+}
+/* ---------- 我的作品 ---------- */
+async function showWorks() {
+  view.innerHTML = emptyMsg('作品載入中…');
+  try {
+    const data = await load('works');
+    const items = data.items || [];
+    if (!items.length) { view.innerHTML = `<div class="mhead"><div><h2>我的作品</h2><p>收藏每一份創作與靈感。</p></div>${stk('miku')}</div>` + emptyMsg('目前還沒有作品。'); return; }
+    view.innerHTML = `<div class="mhead"><div><h2>我的作品</h2><p>畫下的每一筆，都是值得收藏的作品。</p></div>${stk('miku')}</div>
+      <div class="art-grid">${items.map((w,i)=>`<article class="art-card" data-art="${i}">
+        <button class="art-image" type="button" aria-label="查看作品：${esc(w.title || '未命名作品')}"><img src="${esc(w.src)}" alt="${esc(w.title || '作品圖片')}" loading="lazy"></button>
+        <div class="art-caption"><h3>${esc(w.title || '未命名作品')}</h3>${w.description ? `<p>${esc(w.description)}</p>` : ''}</div>
+      </article>`).join('')}</div>`;
+    view.querySelectorAll('[data-art]').forEach(el => el.onclick = () => {
+      const w = items[+el.dataset.art];
+      $('#dlgBody').innerHTML = `<h2>${esc(w.title || '未命名作品')}</h2>${w.description ? `<p class="text">${esc(w.description)}</p>` : ''}<div class="media"><img src="${esc(w.src)}" alt="${esc(w.title || '作品圖片')}"></div>`;
+      $('#dlg').showModal();
+    });
+  } catch { view.innerHTML = emptyMsg('作品載入失敗。'); }
 }
 /* ---------- 留言板 ---------- */
 const GB_PER = 10;
