@@ -10,32 +10,187 @@ const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDa
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let diaryKey = null, shown = [], musicItems = [], mFilter = '', cleanup = null, page = 1, SITE = {};
 
-/* ---------- 動態貼圖 ---------- */
-const STK = ['miku', 'dog-sushi', 'bear-sushi', 'wreath', 'bear-winter'];
-const ANIM = { miku: 'a-float', 'dog-sushi': 'a-chomp', 'bear-sushi': 'a-chomp d2', wreath: 'a-swing', 'bear-winter': 'a-bounce' };
-const stk = name => `<img class="stk ${ANIM[name]}" src="assets/stk-${name}.webp" alt="" draggable="false">`;
-const randStk = () => STK[Math.floor(Math.random() * STK.length)];
+/* ---------- 主題切換系統（預設初音聖誕 ↔ 線條小狗日常） ---------- */
+let currentTheme = 'default';
+function applyTheme(theme, save) {
+  currentTheme = theme === 'maltese' ? 'maltese' : 'default';
+  const isMaltese = currentTheme === 'maltese';
+  if (isMaltese) {
+    document.documentElement.setAttribute('data-theme', 'maltese');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  const btn = $('#themeBtn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', isMaltese);
+    btn.textContent = isMaltese ? '🎀' : '🐶';
+    btn.title = isMaltese ? '切回初音粉藍主題' : '切換線條小狗主題';
+    btn.classList.remove('spin');
+    void btn.offsetWidth;
+    btn.classList.add('spin');
+  }
+  // 更新頂部懸掛貼圖與頁尾雙人互動貼圖
+  const hang = $('#hangStk');
+  if (hang) {
+    hang.src = isMaltese ? 'assets/stk-maltese-tap.gif' : 'assets/stk-wreath.webp';
+  }
+  const footPair = $('#footPair');
+  if (footPair) {
+    footPair.innerHTML = isMaltese
+      ? `<img class="stk a-chomp" data-pair-role="tan" src="assets/stk-maltese-tan.webp" alt="" draggable="false"><img class="stk a-chomp d2" data-pair-role="white" src="assets/stk-maltese-white.webp" alt="" draggable="false">`
+      : `<img class="stk a-chomp" data-pair-role="dog" src="assets/stk-dog-sushi.webp" alt="" draggable="false"><img class="stk a-chomp d2" data-pair-role="bear" src="assets/stk-bear-sushi.webp" alt="" draggable="false">`;
+  }
+  // 更新螢幕邊緣左側呼應角色
+  const edgeLeft = $('#edgeImgLeft');
+  if (edgeLeft) {
+    edgeLeft.src = isMaltese ? 'assets/stk-maltese-white.webp' : 'assets/stk-bear-winter.webp';
+  }
+  if (save) {
+    try { localStorage.setItem('site_theme', currentTheme); } catch {}
+  }
+}
+
+$('#themeBtn').onclick = () => {
+  const next = currentTheme === 'maltese' ? 'default' : 'maltese';
+  applyTheme(next, true);
+  // 切換主題時觸發一次邊緣小狗拍打歡呼互動
+  triggerPetInteraction('right', next === 'maltese' ? '汪！換新衣服啦 ✨' : '切回粉藍風格 ♪');
+  route();
+};
+
+/* ---------- 動態貼圖與互相互動 ---------- */
+const STK_DEFAULT = ['miku', 'dog-sushi', 'bear-sushi', 'wreath', 'bear-winter'];
+const STK_MALTESE = ['maltese-plane', 'maltese-beach', 'maltese-airport', 'maltese-sleep', 'maltese-moon', 'maltese-hoodie', 'maltese-laptop', 'maltese-care'];
+
+const ANIM = {
+  miku: 'a-float',
+  'dog-sushi': 'a-chomp',
+  'bear-sushi': 'a-chomp d2',
+  wreath: 'a-swing',
+  'bear-winter': 'a-bounce',
+  'maltese-tap': 'a-paw',
+  'maltese-tan': 'a-chomp',
+  'maltese-white': 'a-bounce',
+  'maltese-pair': 'a-float'
+};
+
+const stk = name => {
+  if (currentTheme === 'maltese' && STK_DEFAULT.includes(name)) {
+    const idx = STK_DEFAULT.indexOf(name);
+    const mapped = ['maltese-tap', 'maltese-tan', 'maltese-white', 'maltese-pair', 'maltese-white'][idx] || 'maltese-tap';
+    const ext = mapped === 'maltese-tap' ? 'gif' : 'webp';
+    return `<img class="stk ${ANIM[mapped] || 'a-bounce'}" src="assets/stk-${mapped}.${ext}" alt="" draggable="false">`;
+  }
+  if (name.startsWith('maltese-') && !name.startsWith('maltese-tap') && !name.startsWith('maltese-tan') && !name.startsWith('maltese-white') && !name.startsWith('maltese-pair')) {
+    return `<img class="stk a-float art-card-stk" src="assets/${name}.jpg" alt="" draggable="false">`;
+  }
+  const ext = name === 'maltese-tap' ? 'gif' : 'webp';
+  return `<img class="stk ${ANIM[name] || 'a-float'}" src="assets/stk-${name}.${ext}" alt="" draggable="false">`;
+};
+
+const randStk = () => {
+  if (currentTheme === 'maltese') {
+    const pool = ['maltese-tap', 'maltese-tan', 'maltese-white', 'maltese-pair'];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  return STK_DEFAULT[Math.floor(Math.random() * STK_DEFAULT.length)];
+};
 const emptyMsg = t => `<div class="empty">${stk(randStk())}<p>${t}</p></div>`;
-function burst(el) {
+
+function burst(el, customIcons) {
   if (reduce) return;
-  const r = el.getBoundingClientRect(), icons = ['♥', '✦', '♪', '✿'], colors = ['#ff74b8', '#35cdbf', '#ffd447', '#b49bff'];
+  const r = el.getBoundingClientRect();
+  const icons = customIcons || (currentTheme === 'maltese' ? ['♥', '🐾', '✦', '☀'] : ['♥', '✦', '♪', '✿']);
+  const colors = currentTheme === 'maltese' ? ['#f59b42', '#59b8e6', '#ff85a1', '#ffd447'] : ['#ff74b8', '#35cdbf', '#ffd447', '#b49bff'];
   for (let i = 0; i < 8; i++) {
     const s = document.createElement('span');
-    s.className = 'spark'; s.textContent = icons[i % 4]; s.style.color = colors[i % 4];
+    s.className = 'spark'; s.textContent = icons[i % icons.length]; s.style.color = colors[i % colors.length];
     s.style.left = (r.left + r.width * (.2 + Math.random() * .6)) + 'px';
     s.style.top = (r.top + r.height * .35) + 'px';
     s.style.setProperty('--dx', (Math.random() * 130 - 65) + 'px');
     document.body.appendChild(s); setTimeout(() => s.remove(), 1100);
   }
 }
+
+/* 貼圖互相互動機制：點擊或靠近任一貼圖，螢幕邊緣的小雞毛與同組小夥伴會一起做出反應 */
+let bubbleTimerL = 0, bubbleTimerR = 0;
+function showBubble(side, text) {
+  const el = side === 'left' ? $('#petBubbleLeft') : $('#petBubbleRight');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add('show');
+  if (side === 'left') {
+    clearTimeout(bubbleTimerL);
+    bubbleTimerL = setTimeout(() => el.classList.remove('show'), 2200);
+  } else {
+    clearTimeout(bubbleTimerR);
+    bubbleTimerR = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+}
+
+const RIGHT_LINES = ['拍拍！看這裡 🐾', '汪汪！你好呀 ♥', '一起去旅行嗎 ✈', '拍拍螢幕～'];
+const LEFT_LINES = ['收到！揮揮手 ✨', '小雞毛等等我～', '今天也要開心喔 ♥', '貼貼！🐾'];
+
+function triggerPetInteraction(sourceSide, customText) {
+  const leftPet = $('#edgePetLeft');
+  const rightPet = $('#edgePetRight');
+  if (!leftPet || !rightPet) return;
+
+  const primary = sourceSide === 'left' ? leftPet : rightPet;
+  const partner = sourceSide === 'left' ? rightPet : leftPet;
+
+  primary.classList.remove('pat-react', 'wave-reply');
+  void primary.offsetWidth;
+  primary.classList.add('pat-react');
+  burst(primary, ['🐾', '♥', '✦', '♪']);
+
+  const rLine = customText || RIGHT_LINES[Math.floor(Math.random() * RIGHT_LINES.length)];
+  const lLine = LEFT_LINES[Math.floor(Math.random() * LEFT_LINES.length)];
+  showBubble(sourceSide, sourceSide === 'left' ? lLine : rLine);
+
+  // 另一側的小夥伴延遲 260ms 做出呼應動作與愛心
+  setTimeout(() => {
+    partner.classList.remove('pat-react', 'wave-reply');
+    void partner.offsetWidth;
+    partner.classList.add('wave-reply');
+    burst(partner, ['♥', '🐾', '✿', '✦']);
+    showBubble(sourceSide === 'left' ? 'right' : 'left', sourceSide === 'left' ? rLine : lLine);
+  }, 260);
+}
+
+$('#edgePetRight')?.addEventListener('click', e => {
+  e.stopPropagation();
+  triggerPetInteraction('right');
+});
+$('#edgePetLeft')?.addEventListener('click', e => {
+  e.stopPropagation();
+  triggerPetInteraction('left');
+});
+
 document.addEventListener('click', e => {
+  if (e.target.closest('.edge-pet')) return;
   const s = e.target.closest('.stk'); if (!s) return;
   s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop');
   s.addEventListener('animationend', () => s.classList.remove('pop'), { once: true });
   burst(s);
+
+  // 如果點擊的是成對貼圖（例如頁尾兩隻小狗），讓另一隻也跟著跳起來互動！
+  const pair = s.closest('.pair');
+  if (pair) {
+    pair.querySelectorAll('.stk').forEach(sib => {
+      if (sib !== s) {
+        setTimeout(() => {
+          sib.classList.remove('pop'); void sib.offsetWidth; sib.classList.add('pop');
+          burst(sib, ['♥', '🐾']);
+        }, 180);
+      }
+    });
+  }
+  // 同時讓螢幕邊緣的小雞毛拍打呼應
+  triggerPetInteraction('right', '嘿嘿，被發現了 🐾');
 });
 
-/* ---------- 下雪動畫 ---------- */
+/* ---------- 下雪 / 飄落粒子動畫 ---------- */
 const cv = $('#snow'), ctx = cv.getContext('2d');
 let flakes = [], raf = 0, snowOn = false;
 function sizeSnow() {
@@ -46,7 +201,7 @@ function sizeSnow() {
 }
 function newFlake(rand) {
   return { x: Math.random() * innerWidth, y: rand ? Math.random() * innerHeight : -16,
-    r: 2 + Math.random() * 4, vy: .6 + Math.random() * 1.3, sw: Math.random() * 6.28, sa: .3 + Math.random() * .7, star: Math.random() < .22 };
+    r: 2 + Math.random() * 4, vy: .6 + Math.random() * 1.3, sw: Math.random() * 6.28, sa: .3 + Math.random() * .7, star: Math.random() < .25 };
 }
 function makeFlakes() { flakes = Array.from({ length: innerWidth < 640 ? 45 : 90 }, () => newFlake(true)); }
 function star(x, y, r) {
@@ -57,15 +212,16 @@ function star(x, y, r) {
 function tick() {
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   ctx.lineCap = 'round';
+  const isMaltese = currentTheme === 'maltese';
   for (const f of flakes) {
     f.y += f.vy; f.sw += .02; f.x += Math.sin(f.sw) * f.sa;
     if (f.y > innerHeight + 10) Object.assign(f, newFlake(false));
     if (f.x > innerWidth + 10) f.x = -10; else if (f.x < -10) f.x = innerWidth + 10;
     if (f.star) {
-      ctx.lineWidth = 3.6; ctx.strokeStyle = 'rgba(70,120,190,.85)'; star(f.x, f.y, f.r);
-      ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; star(f.x, f.y, f.r);
+      ctx.lineWidth = 3.6; ctx.strokeStyle = isMaltese ? 'rgba(245,155,66,.75)' : 'rgba(70,120,190,.85)'; star(f.x, f.y, f.r);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = isMaltese ? '#fff5cc' : '#fff'; star(f.x, f.y, f.r);
     } else {
-      ctx.lineWidth = 1.5; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(70,120,190,.8)';
+      ctx.lineWidth = 1.5; ctx.fillStyle = isMaltese ? '#fff9e6' : '#fff'; ctx.strokeStyle = isMaltese ? 'rgba(89,184,230,.75)' : 'rgba(70,120,190,.8)';
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill(); ctx.stroke();
     }
   }
@@ -85,6 +241,8 @@ document.addEventListener('visibilitychange', () => { if (snowOn) { cancelAnimat
 (function () {
   let pref = null; try { pref = localStorage.getItem('snow'); } catch {}
   setSnow(pref === null ? !reduce : pref === '1', false);
+  let savedTheme = 'default'; try { savedTheme = localStorage.getItem('site_theme') || 'default'; } catch {}
+  applyTheme(savedTheme, false);
 })();
 
 /* ---------- 路由 ---------- */
@@ -111,7 +269,8 @@ window.addEventListener('hashchange', route);
 let board = null;
 function stopBoard() { if (board) { cancelAnimationFrame(board.raf); board = null; } }
 function boardHTML(list) {
-  if (!list.length) return `<section class="board"><div class="viewport"><div class="slide sl0 on"><div class="sl-body"><span class="chip">歡迎光臨</span><h2 class="sl-title">${esc($('#siteTitle').textContent)}</h2><p class="sl-text">還沒有貼文，到後台發佈第一則吧。</p></div>${stk('miku')}</div></div></section>`;
+  const pool = currentTheme === 'maltese' ? STK_MALTESE : STK_DEFAULT;
+  if (!list.length) return `<section class="board"><div class="viewport"><div class="slide sl0 on"><div class="sl-body"><span class="chip">歡迎光臨</span><h2 class="sl-title">${esc($('#siteTitle').textContent)}</h2><p class="sl-text">還沒有貼文，到後台發佈第一則吧。</p></div>${stk(pool[0])}</div></div></section>`;
   const slides = list.map((p, i) => {
     const lines = (p.text || '').split('\n');
     const title = p.title || lines[0].slice(0, 30) || '新貼文';
@@ -124,7 +283,7 @@ function boardHTML(list) {
         ${text ? `<p class="sl-text">${esc(text)}</p>` : ''}
         <div class="sl-foot"><button class="sl-btn" data-open="${i}">看全文</button>${n ? `<span class="sl-meta">含 ${n} 個照片／影片</span>` : ''}</div>
       </div>
-      ${stk(STK[i % 5])}
+      ${stk(pool[i % pool.length])}
     </article>`;
   }).join('');
   const ctrl = list.length > 1 ? `

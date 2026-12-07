@@ -338,3 +338,137 @@ button:disabled{opacity:.55;cursor:wait}
  .art-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.art-card{border-radius:13px;box-shadow:3px 3px 0 var(--ink)}
  .art-caption{padding:8px 9px 10px}.art-caption h3{font-size:15px}.art-caption p{font-size:12px;line-height:1.5}
 }
+
+
+/* =========================================================
+   主題切換：線條小狗（藍天旅行 × 奶黃奶油日系風格，排版不變）
+   ========================================================= */
+html[data-theme="maltese"]{
+  --pink:#ffe29a; --lav:#d8f0ff; --sky:#8cd3f7; --aqua:#fff6dc; --teal:#59b8e6; --hot:#f59b42;
+  --card:#fffdf7; --paper:#fffdf7; --panel:#fffdf7;
+  --ink:#2b231d; --soft:#6b5c4f; --accent:#ffcf6e; --accent-ink:#2b231d;
+  --rule:rgba(130,175,210,.28); --margin:rgba(245,155,66,.55); --line:rgba(43,35,29,.2);
+  --n0:#fff0c2; --n1:#dcf4ff; --n2:#ffe4d6; --n3:#e6f7e9;
+  background:#9ad9f8 linear-gradient(180deg,#bde6fb 0,#dcf3fe 320px,#fff7e2 760px,#dff3fd calc(100% - 540px),#ffecc4 100%) no-repeat;
+}
+html[data-theme="maltese"] .garland{
+  background:repeating-linear-gradient(135deg,#ffd36e 0 14px,#fffdf7 14px 28px);
+}
+html[data-theme="maltese"] .lights .a{
+  background-image:radial-gradient(circle at 14px 14px,#f59b42 0 6px,transparent 7px),radial-gradient(circle at 94px 14px,#59b8e6 0 6px,transparent 7px);
+}
+html[data-theme="maltese"] .lights .b{
+  background-image:radial-gradient(circle at 54px 16px,#ffe074 0 6px,transparent 7px),radial-gradient(circle at 134px 16px,#ff9eb5 0 6px,transparent 7px);
+}
+html[data-theme="maltese"] .gingham{
+  background-color:#ffcf6e;
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.62) 0 12px,transparent 12px 24px),repeating-linear-gradient(90deg,rgba(255,255,255,.62) 0 12px,transparent 12px 24px);
+}
+html[data-theme="maltese"] .sl0{background:linear-gradient(135deg,#ffeab8,#d6f0ff)}
+html[data-theme="maltese"] .sl1{background:linear-gradient(135deg,#d4f1ff,#fff4cf)}
+html[data-theme="maltese"] .sl2{background:linear-gradient(135deg,#ffe2cf,#fff6d6)}
+html[data-theme="maltese"] .sl3{background:linear-gradient(135deg,#dff5ff,#e6f8ea)}
+html[data-theme="maltese"] .sl4{background:linear-gradient(135deg,#fff0c9,#d8efff)}
+html[data-theme="maltese"] .polaroid::before,
+html[data-theme="maltese"] .note::before{
+  background:repeating-linear-gradient(45deg,#ffcf6e 0 8px,#fffdf7 8px 16px);
+}
+html[data-theme="maltese"] .entry .d b,
+html[data-theme="maltese"] .pg-head b{color:#e88732}
+
+/* 主題切換按鈕 */
+.theme-btn{
+  flex-shrink:0;width:48px;height:48px;border-radius:50%;padding:0;font-size:22px;line-height:1;
+  background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--ink);
+  transition:transform .2s ease,background .2s ease;
+}
+.theme-btn[aria-pressed="true"]{
+  background:var(--accent);
+}
+.theme-btn.spin{animation:btnspin .45s ease}
+@keyframes btnspin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(-18deg) scale(1.16)}100%{transform:rotate(0) scale(1)}}
+
+/* 廣告牆：線條小狗插畫卡片微調（方形插畫加圓角白框質感） */
+.slide .stk.art-card-stk{
+  border:var(--edge);border-radius:20px;box-shadow:4px 4px 0 var(--ink);background:#fff;
+  height:78%;max-width:34%;object-fit:cover;padding:0;
+}
+
+/* =========================================================
+   螢幕邊緣互動貼圖（小雞毛 GIF 拍打螢幕邊緣 + 小白呼應互動）
+   ========================================================= */
+.edge-pets{position:fixed;inset:0;pointer-events:none;z-index:25;overflow:hidden}
+.edge-pet{position:fixed;pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+
+/* 右下螢幕邊緣：小雞毛 GIF 貼在最右邊緣拍打 */
+.pet-right{
+  right:-6px;bottom:14px;
+  width:clamp(108px,14vw,156px);
+  transform-origin:100% 80%;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.pet-right:hover{transform:translateX(-8px) scale(1.04)}
+.pet-right .stk{width:100%;height:auto;filter:drop-shadow(-2px 3px 0 rgba(30,43,69,.22))}
+
+/* 左下螢幕邊緣：小白探頭呼應 */
+.pet-left{
+  left:10px;bottom:14px;
+  width:clamp(84px,11vw,122px);
+  transform-origin:50% 100%;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1),opacity .25s ease;
+}
+.pet-left:hover{transform:translateY(-6px) scale(1.05)}
+.pet-left .stk{width:100%;height:auto}
+
+/* 在預設聖誕主題下也保留小雞毛螢幕邊緣拍打（可互動），切換到線條小狗主題時兩隻一起登場更明顯 */
+html:not([data-theme="maltese"]) .pet-left{opacity:.92}
+
+/* 拍打動畫與互相互動狀態 */
+.a-paw{animation:pawTap 2.2s ease-in-out infinite}
+@keyframes pawTap{
+  0%,100%{transform:translateX(0) rotate(0deg)}
+  25%{transform:translateX(-6px) rotate(-3deg)}
+  50%{transform:translateX(0) rotate(1deg)}
+  75%{transform:translateX(-5px) rotate(-2deg)}
+}
+.edge-pet.pat-react .stk{
+  animation:patReact .75s cubic-bezier(.34,1.56,.64,1) !important;
+}
+@keyframes patReact{
+  0%{transform:scale(1) rotate(0)}
+  25%{transform:scale(1.15,.88) rotate(-8deg)}
+  55%{transform:translateY(-16px) scale(.94,1.12) rotate(6deg)}
+  80%{transform:scale(1.05,.96) rotate(-3deg)}
+  100%{transform:scale(1) rotate(0)}
+}
+.edge-pet.wave-reply .stk{
+  animation:waveReply .85s ease !important;
+}
+@keyframes waveReply{
+  0%,100%{transform:rotate(0) translateY(0)}
+  20%{transform:rotate(-12deg) translateY(-10px)}
+  40%{transform:rotate(12deg) translateY(-14px)}
+  60%{transform:rotate(-10deg) translateY(-8px)}
+  80%{transform:rotate(8deg) translateY(-4px)}
+}
+
+/* 互動對話小氣泡 */
+.pet-bubble{
+  position:absolute;top:-34px;white-space:nowrap;
+  background:var(--card);color:var(--ink);border:2px solid var(--ink);
+  border-radius:99px;padding:2px 11px;font-size:12px;font-weight:800;
+  box-shadow:2px 2px 0 var(--ink);opacity:0;transform:translateY(6px) scale(.85);
+  transition:opacity .22s ease,transform .22s cubic-bezier(.34,1.56,.64,1);
+  pointer-events:none;
+}
+.pet-right .pet-bubble{right:14px}
+.pet-left .pet-bubble{left:6px}
+.pet-bubble.show{opacity:1;transform:translateY(0) scale(1)}
+
+@media (max-width:640px){
+  .theme-btn,.snowbtn{width:42px;height:42px;font-size:19px}
+  .pet-right{width:92px;right:-4px;bottom:8px}
+  .pet-left{width:72px;left:6px;bottom:8px}
+  .pet-bubble{font-size:11px;padding:1px 8px;top:-28px}
+  .slide .stk.art-card-stk{height:44%;max-width:44%;border-radius:14px}
+}
