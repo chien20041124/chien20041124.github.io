@@ -56,7 +56,7 @@
  <section id="panel" hidden>
   <div class="bar"><span id="who"></span><span><a href="../" style="margin-right:16px">看網站</a><button class="ghost" id="logout">登出</button></span></div>
   <nav id="tabs">
-   <a href="#posts" data-t="posts">貼文</a><a href="#diary" data-t="diary">日記</a><a href="#music" data-t="music">音樂</a><a href="#guest" data-t="guest">留言板</a><a href="#site" data-t="site">網站設定</a>
+   <a href="#posts" data-t="posts">貼文</a><a href="#diary" data-t="diary">日記</a><a href="#music" data-t="music">音樂</a><a href="#works" data-t="works">我的作品</a><a href="#guest" data-t="guest">留言板</a><a href="#site" data-t="site">網站設定</a>
   </nav>
 
   <!-- 貼文 -->
@@ -83,6 +83,13 @@
     <div class="err" id="dErr"></div>
    </form>
    <div id="dMain" hidden>
+    <section style="padding:16px;border:1px solid var(--line);border-radius:12px;margin-bottom:24px">
+     <h3 style="margin:0 0 10px">修改日記本密碼</h3>
+     <div class="field"><label>新密碼</label><input id="dNewPass" type="password" autocomplete="new-password" minlength="6" placeholder="至少 6 個字元"></div>
+     <div class="field"><label>再次輸入新密碼</label><input id="dNewPass2" type="password" autocomplete="new-password" minlength="6" placeholder="再次確認"></div>
+     <button id="dChangePass" type="button">更新日記本密碼</button><div class="err" id="dPassErr"></div>
+     <div class="hint">更新時會重新加密既有日記，原有日記不會被刪除。</div>
+    </section>
     <h2 id="dTitleH">寫日記</h2>
     <div class="field"><label>日期</label><input id="dDate" type="date"></div>
     <div class="field"><label>標題（可不填）</label><input id="dTitle"></div>
@@ -107,6 +114,18 @@
    <div class="row"><button id="mSave">新增</button><button class="ghost" id="mCancel" hidden>取消編輯</button></div>
    <div class="err" id="mErr"></div>
    <h2 style="margin-top:36px">已分享的音樂</h2><div id="mList"></div>
+  </div>
+
+
+  <!-- 我的作品 -->
+  <div class="sec" data-p="works">
+   <h2 id="wTitleH">新增作品</h2>
+   <div class="field"><label>作品圖片</label><input id="wFile" type="file" accept="image/*"><div class="hint">支援常見圖片格式，圖片會自動縮小後上傳。</div><div class="thumbs" id="wThumb"></div></div>
+   <div class="field"><label>作品名稱</label><input id="wTitle" maxlength="100" placeholder="例如：角色立繪"></div>
+   <div class="field"><label>作品介紹</label><textarea id="wDesc" rows="4" placeholder="記錄創作理念、使用媒材或作品故事…"></textarea></div>
+   <div class="row"><button id="wSave">新增作品</button><button class="ghost" id="wCancel" hidden>取消編輯</button></div>
+   <div class="err" id="wErr"></div>
+   <h2 style="margin-top:36px">作品列表</h2><div id="wList"></div>
   </div>
 
   <!-- 留言板管理 -->

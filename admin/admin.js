@@ -73,7 +73,7 @@ window.addEventListener('hashchange', tab);
 async function initPanel() {
   tab();
   try {
-    await Promise.all([loadPosts(), loadMusic(), loadSite(), loadDiaryMeta()]);
+    await Promise.all([loadPosts(), loadMusic(), loadWorks(), loadSite(), loadDiaryMeta()]);
   } catch (e) { toast(e.message); }
   resetPost();
 }
@@ -162,6 +162,33 @@ $('#pSave').onclick = async () => {
   busy(btn, false);
 };
 
+/* ---------- 我的作品 ---------- */
+let works = [], editingWork = null, keepWorkSrc = '';
+async function loadWorks() { works=(await readJSON('data/works.json',{items:[]})).data.items||[]; renderWorks(); }
+function renderWorks() {
+ $('#wList').innerHTML=works.map(w=>`<div class="item"><div class="row" style="gap:10px;min-width:0;flex:1"><img src="../${esc(w.src)}" alt="" style="width:58px;height:58px;object-fit:cover;border-radius:8px"><div class="t">${esc(w.title||'未命名作品')}<small>${esc((w.description||'').slice(0,70))}</small></div></div><div class="ops"><button class="ghost" data-we="${esc(w.id)}">編輯</button><button class="danger" data-wd="${esc(w.id)}">刪除</button></div></div>`).join('')||'<p class="hint">還沒有作品。</p>';
+}
+function resetWork(){editingWork=null;keepWorkSrc='';$('#wFile').value='';$('#wTitle').value='';$('#wDesc').value='';$('#wTitleH').textContent='新增作品';$('#wSave').textContent='新增作品';$('#wCancel').hidden=true;$('#wErr').textContent='';$('#wThumb').innerHTML='';}
+$('#wCancel').onclick=resetWork;
+$('#wList').onclick=async e=>{
+ const edit=e.target.dataset.we,del=e.target.dataset.wd;
+ if(edit){editingWork=works.find(w=>w.id===edit);if(!editingWork)return;keepWorkSrc=editingWork.src;$('#wTitle').value=editingWork.title||'';$('#wDesc').value=editingWork.description||'';$('#wThumb').innerHTML=`<div class="thumb"><img src="../${esc(keepWorkSrc)}" alt=""></div>`;$('#wTitleH').textContent='編輯作品';$('#wSave').textContent='儲存變更';$('#wCancel').hidden=false;location.hash='works';window.scrollTo({top:0,behavior:'smooth'});}
+ if(del&&confirm('確定要刪除這件作品嗎？')){try{const old=works.find(w=>w.id===del);works=(await update('data/works.json',d=>({items:d.items.filter(w=>w.id!==del)}),'刪除作品',{items:[]})).items;if(old?.src)await deleteFile(old.src);renderWorks();toast('作品已刪除');}catch(err){toast(err.message);}}
+};
+$('#wFile').onchange=()=>{const f=$('#wFile').files[0];$('#wThumb').innerHTML=f?`<div class="thumb">${esc(f.name)}</div>`:(keepWorkSrc?`<div class="thumb"><img src="../${esc(keepWorkSrc)}" alt=""></div>`:'');};
+$('#wSave').onclick=async()=>{
+ const btn=$('#wSave');$('#wErr').textContent='';busy(btn,true);
+ try{
+  const f=$('#wFile').files[0];let src=keepWorkSrc;
+  if(f){if(!f.type.startsWith('image/'))throw new Error('請選擇圖片檔案。');const blob=await shrink(f);const path=`uploads/${uid()}.${extOf(blob.type||f.type)}`;await putFile(path,bytesToB64(await blob.arrayBuffer()),'上傳作品圖片',null);src=path;}
+  if(!src)throw new Error('請選擇作品圖片。');
+  const item={id:editingWork?.id||uid(),src,title:$('#wTitle').value.trim(),description:$('#wDesc').value.trim(),date:editingWork?.date||new Date().toISOString()};
+  works=(await update('data/works.json',d=>({items:[...d.items.filter(w=>w.id!==item.id),item]}),editingWork?'編輯作品':'新增作品',{items:[]})).items;
+  if(editingWork&&editingWork.src!==src)await deleteFile(editingWork.src);
+  renderWorks();resetWork();toast('作品已儲存');
+ }catch(err){$('#wErr').textContent=err.message;}busy(btn,false);
+};
+
 /* ---------- 日記 ---------- */
 let dKey = null, dEntries = [], editingDiary = null;
 const today = () => localNow().slice(0, 10);
@@ -169,6 +196,24 @@ async function loadDiaryMeta() {
   const { data } = await readJSON('data/diary.json', { v: 1, iter: 600000, salt: '', check: null, entries: [] });
   $('#dFirst').hidden = !!data.salt;
 }
+
+$('#dChangePass').onclick=async()=>{
+ const btn=$('#dChangePass');$('#dPassErr').textContent='';
+ const a=$('#dNewPass').value,b=$('#dNewPass2').value;
+ if(a.length<6){$('#dPassErr').textContent='新密碼至少需要 6 個字元。';return;}
+ if(a!==b){$('#dPassErr').textContent='兩次輸入的新密碼不一致。';return;}
+ if(!confirm('確定要修改日記本密碼嗎？所有既有日記都會使用新密碼重新加密。'))return;
+ busy(btn,true,'重新加密中…');
+ try{
+  const {data}=await readJSON('data/diary.json',{v:1,iter:600000,salt:'',check:null,entries:[]});
+  if(!data.salt||!dKey)throw new Error('請先解鎖日記本後再修改密碼。');
+  const plain=[];for(const en of data.entries)plain.push({id:en.id,value:await decryptJSON(dKey,en)});
+  const salt=bytesToB64(crypto.getRandomValues(new Uint8Array(16))),iter=data.iter||600000,newKey=await deriveKey(a,salt,iter),check=await encryptJSON(newKey,'ok'),entries=[];
+  for(const en of plain)entries.push({id:en.id,...await encryptJSON(newKey,en.value)});
+  await update('data/diary.json',d=>({...d,salt,iter,check,entries}),'修改日記本密碼',data);
+  dKey=newKey;$('#dNewPass').value='';$('#dNewPass2').value='';toast('日記本密碼已更新');
+ }catch(err){$('#dPassErr').textContent=err.message;}busy(btn,false);
+};
 $('#dUnlock').onsubmit = async e => {
   e.preventDefault();
   const btn = $('#dGo'); $('#dErr').textContent = ''; busy(btn, true, '驗證中…');
